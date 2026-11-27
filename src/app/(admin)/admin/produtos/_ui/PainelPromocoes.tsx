@@ -88,6 +88,56 @@ function horaDaLoja(iso: string | null): string {
   return t.slice(0, 16).replace(" ", "T");
 }
 
+/** Quantos itens aparecem abertos no cartão; o resto fica recolhido. */
+const ITENS_A_VISTA = 6;
+
+function LinhaDeItem({ item }: { item: PromocaoAdmin }) {
+  return (
+    <li className="flex min-w-0 items-baseline justify-between gap-2 text-[13.5px]">
+      <span className="min-w-0 truncate text-ink">{item.alvo_nome ?? "item removido"}</span>
+      <span className="shrink-0 whitespace-nowrap tabular-nums">
+        <span className="font-bold text-ink">{formatBRL(item.preco_promocional)}</span>
+        {item.preco_normal !== null && item.preco_normal !== item.preco_promocional ? (
+          <span className="ml-1.5 text-[12px] text-muted line-through">{formatBRL(item.preco_normal)}</span>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Promoção com dezenas de itens (as fogazzas) virava uma lista que empurrava os
+ * botões para longe, no celular. Abre com os primeiros e recolhe o resto.
+ */
+function ListaDeItens({ itens }: { itens: PromocaoAdmin[] }) {
+  const resto = itens.length - ITENS_A_VISTA;
+  return (
+    <div className="mt-3">
+      <p className="m-0 mb-1 text-[12px] font-semibold uppercase tracking-wide text-muted">
+        {itens.length === 1 ? "1 item" : `${itens.length} itens`}
+      </p>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {itens.slice(0, ITENS_A_VISTA).map((i) => (
+          <LinhaDeItem key={i.id} item={i} />
+        ))}
+      </ul>
+      {resto > 0 ? (
+        <details className="group">
+          <summary className="inline-flex min-h-touch cursor-pointer list-none items-center text-[13px] font-semibold text-brand-red marker:hidden [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Ver os outros {resto} {resto === 1 ? "item" : "itens"}</span>
+            <span className="hidden group-open:inline">Mostrar menos</span>
+          </summary>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {itens.slice(ITENS_A_VISTA).map((i) => (
+              <LinhaDeItem key={i.id} item={i} />
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 /** A situação da promoção inteira, a partir da de cada item. */
 function situacaoDaCampanha(itens: PromocaoAdmin[]): SituacaoPromocao {
   const ordem: SituacaoPromocao[] = ["vigente", "fora_do_dia", "agendada", "encerrada", "inativa"];
@@ -225,7 +275,7 @@ export async function PainelPromocoes({ podeGerenciar }: { podeGerenciar: boolea
             {grupos.length === 1 ? "1 promoção" : `${grupos.length} promoções`}
             {vigentes > 0 ? ` · ${vigentes} valendo agora` : " · nenhuma valendo agora"}
           </p>
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))]">
             {grupos.map((itens) => {
               const primeiro = itens[0]!;
               const situacao = situacaoDaCampanha(itens);
@@ -234,7 +284,7 @@ export async function PainelPromocoes({ podeGerenciar }: { podeGerenciar: boolea
                 <article
                   key={primeiro.campanha_id}
                   className={[
-                    "rounded-14 border border-border-shalon bg-surface p-[14px]",
+                    "min-w-0 rounded-14 border border-border-shalon bg-surface p-3 sm:p-[14px]",
                     pausada || situacao === "encerrada" ? "opacity-80" : "",
                   ].join(" ")}
                 >
@@ -250,21 +300,7 @@ export async function PainelPromocoes({ podeGerenciar }: { podeGerenciar: boolea
 
                   <p className="m-0 mt-1 text-[13px] text-ink-2">{quandoVale(primeiro)}</p>
 
-                  <ul className="m-0 mt-3 flex list-none flex-col gap-1 p-0">
-                    {itens.map((i) => (
-                      <li key={i.id} className="flex items-baseline justify-between gap-3 text-[13.5px]">
-                        <span className="min-w-0 truncate text-ink">{i.alvo_nome ?? "item removido"}</span>
-                        <span className="shrink-0 tabular-nums">
-                          <span className="font-bold text-ink">{formatBRL(i.preco_promocional)}</span>
-                          {i.preco_normal !== null ? (
-                            <span className="ml-1.5 text-[12.5px] text-muted line-through">
-                              {formatBRL(i.preco_normal)}
-                            </span>
-                          ) : null}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <ListaDeItens itens={itens} />
 
                   {primeiro.limite_por_pedido !== null ? (
                     <p className="m-0 mt-2 text-[12.5px] text-muted">
@@ -303,7 +339,7 @@ export async function PainelPromocoes({ podeGerenciar }: { podeGerenciar: boolea
                           <span className="group-open:hidden">Editar promoção</span>
                           <span className="hidden group-open:inline">Fechar edição</span>
                         </summary>
-                        <div className="mt-1 rounded-12 border border-border-shalon bg-elev p-3">
+                        <div className="-mx-1 mt-1 rounded-12 border border-border-shalon bg-elev p-2.5 sm:mx-0 sm:p-3">
                           <FormularioAcao acao={editarPromocao} rotulo="Salvar promoção" variante="secundario">
                             <input type="hidden" name="campanha" value={primeiro.campanha_id} />
                             <Input label="Nome da promoção" name="nome" required defaultValue={primeiro.nome} />

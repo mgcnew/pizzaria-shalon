@@ -142,14 +142,15 @@ export function ModalFerramentaCatalogo({
         </header>
 
         {abas ? (
-          <div className="mb-3 border-b border-border-shalon pb-3 lg:mb-0 lg:shrink-0 lg:bg-surface lg:px-5 lg:py-3">
+          <div className="mb-3 border-b border-border-shalon px-3 pb-3 sm:px-4 lg:mb-0 lg:shrink-0 lg:bg-surface lg:px-5 lg:py-3">
             {abas}
           </div>
         ) : null}
 
         <div
           className={[
-            "scrollbar-subtle lg:min-h-0 lg:overflow-y-auto lg:p-5",
+            // No celular o conteúdo encostava nas bordas da tela: ganha respiro lateral.
+            "scrollbar-subtle px-3 pb-6 sm:px-4 lg:min-h-0 lg:overflow-y-auto lg:p-5",
             variante === "formulario" ? "lg:bg-surface" : "lg:bg-bg",
           ].join(" ")}
         >
