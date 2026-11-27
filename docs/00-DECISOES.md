@@ -5705,3 +5705,18 @@ pizza é por tamanho) e deve ser trocado pelos tamanhos na edição da promoçã
 
 **Onde foi formalizada:** `supabase/migrations/20261126100000_promocao_pausa_sem_revalidar_alvo.sql`,
 `src/application/catalogo/acoes.ts` e `BotaoAcao.tsx`.
+
+---
+
+## D-2026-11-26-195 — Editar promoção sem excluir e recriar
+
+**Pedido (Marcelo, 26/11/2026).** Cada promoção ganha "Editar promoção" no cartão, com os
+mesmos campos da criação já preenchidos: nome, itens, preço, dias, período, vitrine e
+limite. Os itens que continuam mantêm o mesmo id, então banners e pedidos antigos seguem
+apontando para eles. Itens que continuam e itens novos são gravados de uma vez: se algum
+conflitar com outra promoção (RN-PROMO-004), nada muda. Os desmarcados saem depois; se um
+banner levar a um deles, o resto fica salvo e a tela diz o motivo. A edição não pausa nem
+retoma: a promoção continua como estava.
+
+**Onde foi formalizada:** `editarPromocao` em `src/application/catalogo/acoes.ts`,
+`alvosDasPromocoes` em `consultas.ts` e `PainelPromocoes.tsx`.

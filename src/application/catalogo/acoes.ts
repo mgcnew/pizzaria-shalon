@@ -778,12 +778,21 @@ function dataDeParede(valor: string): Date {
  * `dia` (repetido) são os dias da semana, ISO 1..7; nenhum marcado = todos os
  * dias. Combina com o período: vale nos dias marcados, dentro das datas.
  */
-export async function salvarPromocao(
-  _estado: EstadoFormulario,
-  form: FormData,
-): Promise<EstadoFormulario> {
+type DadosDaPromocao = {
+  nome: string;
+  alvos: { tipo: "variant" | "product"; id: string }[];
+  preco: number;
+  dias: number[];
+  inicio: Date;
+  fim: Date | null;
+  limite: number | null;
+  naVitrine: boolean;
+};
+
+/** O que o formulário de promoção manda, conferido. Serve para criar e editar. */
+function lerPromocao(form: FormData): { ok: true; dados: DadosDaPromocao } | { ok: false; erro: string } {
   const nome = texto.safeParse(form.get("nome"));
-  if (!nome.success) return { erro: "Dê um nome à promoção." };
+  if (!nome.success) return { ok: false, erro: "Dê um nome à promoção." };
 
   // "variant:<id>" ou "product:<id>", um por item marcado.
   const alvos: { tipo: "variant" | "product"; id: string }[] = [];
@@ -792,11 +801,11 @@ export async function salvarPromocao(
     if ((tipo !== "variant" && tipo !== "product") || !id) continue;
     if (!alvos.some((a) => a.tipo === tipo && a.id === id)) alvos.push({ tipo, id });
   }
-  if (alvos.length === 0) return { erro: "Marque pelo menos um item em promoção." };
-  if (alvos.length > 60) return { erro: "Escolha no máximo 60 itens por promoção." };
+  if (alvos.length === 0) return { ok: false, erro: "Marque pelo menos um item em promoção." };
+  if (alvos.length > 60) return { ok: false, erro: "Escolha no máximo 60 itens por promoção." };
 
   const preco = lerValorBR(String(form.get("preco") ?? ""));
-  if (!preco.ok) return { erro: preco.erro };
+  if (!preco.ok) return { ok: false, erro: preco.erro };
 
   const dias = [...new Set(form.getAll("dia").map((d) => Number(d)))]
     .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
@@ -805,35 +814,68 @@ export async function salvarPromocao(
   // Sem data de início, a promoção começa agora.
   const inicioBruto = String(form.get("inicio") ?? "").trim();
   const inicio = inicioBruto ? dataDeParede(inicioBruto) : new Date();
-  if (Number.isNaN(inicio.getTime())) return { erro: "Data de início inválida." };
+  if (Number.isNaN(inicio.getTime())) return { ok: false, erro: "Data de início inválida." };
   const fimBruto = String(form.get("fim") ?? "").trim();
   const fim = fimBruto ? dataDeParede(fimBruto) : null;
-  if (fim && Number.isNaN(fim.getTime())) return { erro: "Data de término inválida." };
-  if (fim && fim <= inicio) return { erro: "O término precisa ser depois do início." };
+  if (fim && Number.isNaN(fim.getTime())) return { ok: false, erro: "Data de término inválida." };
+  if (fim && fim <= inicio) return { ok: false, erro: "O término precisa ser depois do início." };
 
-  const limite = String(form.get("limite") ?? "").trim();
+  const limiteBruto = String(form.get("limite") ?? "").trim();
+  const limite = limiteBruto ? Number(limiteBruto) : null;
+  if (limite !== null && (!Number.isInteger(limite) || limite < 1)) {
+    return { ok: false, erro: "O limite por pedido precisa ser 1 ou mais." };
+  }
+
+  return {
+    ok: true,
+    dados: {
+      nome: nome.data,
+      alvos,
+      preco: preco.valor,
+      dias,
+      inicio,
+      fim,
+      limite,
+      naVitrine: form.get("na_vitrine") === "on",
+    },
+  };
+}
+
+/** As colunas de uma linha de `promotions` para um item da promoção. */
+function linhaDaPromocao(d: DadosDaPromocao, alvo: { tipo: "variant" | "product"; id: string }, campanha: string) {
+  return {
+    name: d.nome,
+    target_type: alvo.tipo,
+    product_id: alvo.tipo === "product" ? alvo.id : null,
+    variant_id: alvo.tipo === "variant" ? alvo.id : null,
+    promotional_price: d.preco,
+    starts_at: d.inicio.toISOString(),
+    // RN-PROMO-002: sem fim = vale até pausar ou excluir.
+    ends_at: d.fim ? d.fim.toISOString() : null,
+    weekdays: d.dias.length > 0 && d.dias.length < 7 ? d.dias : null,
+    campaign_id: campanha,
+    // Desmarcar tira a faixa da vitrine; a promoção segue valendo e o
+    // banner continua levando a ela.
+    show_on_menu: d.naVitrine,
+    max_quantity_per_order: d.limite,
+  };
+}
+
+export async function salvarPromocao(
+  _estado: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
+  const lido = lerPromocao(form);
+  if (!lido.ok) return { erro: lido.erro };
+  const d = lido.dados;
+  const alvos = d.alvos;
 
   const supabase = await getSupabaseServerClient();
   const campanha = crypto.randomUUID();
   try {
-    const { error } = await supabase.from("promotions").insert(
-      alvos.map((a) => ({
-        name: nome.data,
-        target_type: a.tipo,
-        product_id: a.tipo === "product" ? a.id : null,
-        variant_id: a.tipo === "variant" ? a.id : null,
-        promotional_price: preco.valor,
-        starts_at: inicio.toISOString(),
-        // RN-PROMO-002: sem fim = vale até pausar ou excluir.
-        ends_at: fim ? fim.toISOString() : null,
-        weekdays: dias.length > 0 && dias.length < 7 ? dias : null,
-        campaign_id: campanha,
-        // Desmarcar tira a faixa da vitrine; a promoção segue valendo e o
-        // banner continua levando a ela.
-        show_on_menu: form.get("na_vitrine") === "on",
-        max_quantity_per_order: limite ? Number(limite) : null,
-      })),
-    );
+    const { error } = await supabase
+      .from("promotions")
+      .insert(alvos.map((a) => linhaDaPromocao(d, a, campanha)));
     if (error) {
       if ((error as { code?: string }).code === "23P01") {
         return {
@@ -848,6 +890,80 @@ export async function salvarPromocao(
     );
   } catch (erro) {
     return falha("salvarPromocao", erro);
+  }
+}
+
+/**
+ * Edita uma promoção já criada (26/11/2026): nome, itens, preço, dias,
+ * período, vitrine e limite.
+ *
+ * Os itens que continuam e os novos vão num `upsert` só: se um conflitar com
+ * outra promoção, nada muda. Quem continua mantém o id — banners e pedidos
+ * antigos seguem apontando para ele. Os desmarcados saem depois; se algum não
+ * puder sair (um banner leva a ele), o resto fica salvo e a tela diz qual.
+ * A promoção continua pausada ou ativa como estava.
+ */
+export async function editarPromocao(
+  _estado: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
+  const campanha = String(form.get("campanha") ?? "");
+  if (!campanha) return { erro: "Promoção inválida." };
+  const lido = lerPromocao(form);
+  if (!lido.ok) return { erro: lido.erro };
+  const d = lido.dados;
+
+  const supabase = await getSupabaseServerClient();
+  try {
+    const { data: atuais, error: erroLeitura } = await supabase
+      .from("promotions")
+      .select("id, target_type, product_id, variant_id, is_active")
+      .eq("campaign_id", campanha);
+    if (erroLeitura) throw erroLeitura;
+    const linhas = (atuais ?? []) as {
+      id: string;
+      target_type: "product" | "variant";
+      product_id: string | null;
+      variant_id: string | null;
+      is_active: boolean;
+    }[];
+    if (linhas.length === 0) return { erro: "Esta promoção não existe mais. Recarregue a página." };
+
+    const chave = (tipo: string, id: string | null) => `${tipo}:${id ?? ""}`;
+    const porAlvo = new Map(
+      linhas.map((l) => [chave(l.target_type, l.target_type === "variant" ? l.variant_id : l.product_id), l]),
+    );
+    const ativa = linhas.some((l) => l.is_active);
+
+    const gravar = d.alvos.map((a) => ({
+      id: porAlvo.get(chave(a.tipo, a.id))?.id ?? crypto.randomUUID(),
+      is_active: ativa,
+      ...linhaDaPromocao(d, a, campanha),
+    }));
+    const manter = new Set(gravar.map((g) => g.id));
+    const sair = linhas.filter((l) => !manter.has(l.id)).map((l) => l.id);
+
+    const { error } = await supabase.from("promotions").upsert(gravar, { onConflict: "id" });
+    if (error) return { erro: motivoDaPromocao(error, "salvar") };
+
+    revalidatePath(ROTA);
+    revalidatePath("/");
+
+    if (sair.length > 0) {
+      const { error: erroSaida } = await supabase.from("promotions").delete().in("id", sair);
+      if (erroSaida) {
+        logger.error("catalogo:editarPromocao", { code: (erroSaida as { code?: string }).code });
+        return {
+          erro:
+            (erroSaida as { code?: string }).code === "23503"
+              ? "Promoção salva, mas um item desmarcado não saiu porque um banner leva a ele. Troque o destino do banner e edite de novo."
+              : "Promoção salva, mas os itens desmarcados não saíram. Tente editar de novo.",
+        };
+      }
+    }
+    return ok("Promoção atualizada.");
+  } catch (erro) {
+    return falha("editarPromocao", erro);
   }
 }
 

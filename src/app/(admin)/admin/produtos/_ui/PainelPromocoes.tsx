@@ -3,6 +3,7 @@ import { urlDaImagem } from "@/application/publico/consultas";
 import { StatusBadge, Input } from "@/ui/components";
 import { EmptyState } from "@/ui/patterns";
 import {
+  alvosDasPromocoes,
   listarPromocoes,
   listarProdutos,
   listarTamanhos,
@@ -10,6 +11,7 @@ import {
 } from "@/application/catalogo/consultas";
 import {
   salvarPromocao,
+  editarPromocao,
   alternarAtivoPromocao,
   alternarVitrinePromocao,
   removerPromocao,
@@ -76,6 +78,16 @@ function quandoVale(p: PromocaoAdmin): string {
   return `${dias} · ${periodo}`;
 }
 
+/**
+ * ISO → "AAAA-MM-DDTHH:mm" na hora da loja, que é o que o seletor de data
+ * mostra e o que `dataDeParede` lê de volta ao salvar.
+ */
+function horaDaLoja(iso: string | null): string {
+  if (!iso) return "";
+  const t = new Date(iso).toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo", hour12: false });
+  return t.slice(0, 16).replace(" ", "T");
+}
+
 /** A situação da promoção inteira, a partir da de cada item. */
 function situacaoDaCampanha(itens: PromocaoAdmin[]): SituacaoPromocao {
   const ordem: SituacaoPromocao[] = ["vigente", "fora_do_dia", "agendada", "encerrada", "inativa"];
@@ -83,10 +95,11 @@ function situacaoDaCampanha(itens: PromocaoAdmin[]): SituacaoPromocao {
 }
 
 export async function PainelPromocoes({ podeGerenciar }: { podeGerenciar: boolean }) {
-  const [promocoes, produtos, tamanhos] = await Promise.all([
+  const [promocoes, produtos, tamanhos, alvos] = await Promise.all([
     listarPromocoes(),
     listarProdutos(),
     listarTamanhos(),
+    podeGerenciar ? alvosDasPromocoes() : Promise.resolve(new Map<string, string[]>()),
   ]);
 
   // Alvos possíveis (RN-PROMO-003): uma VARIAÇÃO específica, ou um produto de
@@ -284,6 +297,51 @@ export async function PainelPromocoes({ podeGerenciar }: { podeGerenciar: boolea
                       >
                         Excluir
                       </BotaoAcao>
+                      {/* Editar sem excluir e recriar (26/11/2026). */}
+                      <details className="group w-full basis-full">
+                        <summary className="inline-flex min-h-touch cursor-pointer list-none items-center rounded-11 px-1 text-[13px] font-semibold text-brand-red marker:hidden [&::-webkit-details-marker]:hidden">
+                          <span className="group-open:hidden">Editar promoção</span>
+                          <span className="hidden group-open:inline">Fechar edição</span>
+                        </summary>
+                        <div className="mt-1 rounded-12 border border-border-shalon bg-elev p-3">
+                          <FormularioAcao acao={editarPromocao} rotulo="Salvar promoção" variante="secundario">
+                            <input type="hidden" name="campanha" value={primeiro.campanha_id} />
+                            <Input label="Nome da promoção" name="nome" required defaultValue={primeiro.nome} />
+                            <SeletorDeItensDaPromocao
+                              opcoes={opcoes}
+                              iniciais={alvos.get(primeiro.campanha_id) ?? []}
+                            />
+                            <Input
+                              label="Preço promocional (cada item)"
+                              name="preco"
+                              inputMode="decimal"
+                              required
+                              defaultValue={primeiro.preco_promocional.toFixed(2).replace(".", ",")}
+                            />
+                            <QuandoValeAPromocao
+                              diasIniciais={primeiro.dias}
+                              inicioInicial={horaDaLoja(primeiro.inicio)}
+                              fimInicial={horaDaLoja(primeiro.fim)}
+                            />
+                            <label className="flex min-h-touch cursor-pointer items-start gap-3 rounded-12 border border-border-shalon bg-surface px-3 py-2.5 text-[14px] text-ink">
+                              <input
+                                type="checkbox"
+                                name="na_vitrine"
+                                defaultChecked={primeiro.na_vitrine}
+                                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand-orange)]"
+                              />
+                              <span className="font-semibold">Mostrar no cardápio</span>
+                            </label>
+                            <Input
+                              label="Limite por pedido (opcional)"
+                              name="limite"
+                              type="number"
+                              min={1}
+                              defaultValue={primeiro.limite_por_pedido ?? ""}
+                            />
+                          </FormularioAcao>
+                        </div>
+                      </details>
                     </div>
                   ) : null}
                 </article>

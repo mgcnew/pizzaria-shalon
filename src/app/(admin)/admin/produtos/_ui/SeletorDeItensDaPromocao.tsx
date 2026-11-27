@@ -25,15 +25,18 @@ export function SeletorDeItensDaPromocao({
   nomeDoCampo = "alvo",
   titulo = "Quais itens entram?",
   ajuda = "Marque quantos quiser. Todos recebem o mesmo preço promocional e as mesmas regras de dia e período.",
+  iniciais = [],
 }: {
   opcoes: OpcaoDeItem[];
   /** O `name` das caixas: `alvo` na promoção, `produto` no banner. */
   nomeDoCampo?: string;
   titulo?: string;
   ajuda?: string;
+  /** Itens que já vêm marcados: os da promoção que se está editando. */
+  iniciais?: string[];
 }) {
   const [termo, setTermo] = useState("");
-  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set(iniciais));
 
   const busca = termo.trim().toLowerCase();
   const visiveis = (o: OpcaoDeItem) =>

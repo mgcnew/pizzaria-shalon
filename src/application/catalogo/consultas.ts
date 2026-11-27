@@ -48,6 +48,31 @@ export const listarPromocoes = cache(
   (): Promise<PromocaoAdmin[]> => rpc<PromocaoAdmin>("catalogo_promocoes_admin"),
 );
 
+/**
+ * Os itens de cada promoção como o seletor os marca ("variant:<id>",
+ * "product:<id>"), por campanha. A listagem administrativa não traz os ids dos
+ * alvos; a edição precisa deles para abrir com os itens já marcados.
+ */
+export const alvosDasPromocoes = cache(async (): Promise<Map<string, string[]>> => {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("promotions")
+    .select("campaign_id, target_type, product_id, variant_id");
+  if (error) throw error;
+  const porCampanha = new Map<string, string[]>();
+  for (const l of (data ?? []) as {
+    campaign_id: string;
+    target_type: "product" | "variant";
+    product_id: string | null;
+    variant_id: string | null;
+  }[]) {
+    const id = l.target_type === "variant" ? l.variant_id : l.product_id;
+    if (!id) continue;
+    porCampanha.set(l.campaign_id, [...(porCampanha.get(l.campaign_id) ?? []), `${l.target_type}:${id}`]);
+  }
+  return porCampanha;
+});
+
 export const listarCombos = cache(
   (): Promise<ComboAdmin[]> => rpc<ComboAdmin>("catalogo_combos_admin"),
 );

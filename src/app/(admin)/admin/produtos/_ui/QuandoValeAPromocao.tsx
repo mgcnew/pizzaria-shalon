@@ -31,14 +31,21 @@ function listar(nomes: string[]): string {
 
 export function QuandoValeAPromocao({
   variante = "promocao",
+  diasIniciais = null,
+  inicioInicial = "",
+  fimInicial = "",
 }: {
   /** `banner` troca os verbos: o banner "aparece", a promoção "vale". */
   variante?: "promocao" | "banner";
+  /** Na edição: os dias, o início e o fim que já estão valendo ("AAAA-MM-DDTHH:mm"). */
+  diasIniciais?: number[] | null;
+  inicioInicial?: string;
+  fimInicial?: string;
 }) {
   const banner = variante === "banner";
   const verbo = banner ? "Aparece" : "Vale";
-  const [dias, setDias] = useState<Set<number>>(new Set());
-  const [temFim, setTemFim] = useState(false);
+  const [dias, setDias] = useState<Set<number>>(() => new Set(diasIniciais ?? []));
+  const [temFim, setTemFim] = useState(fimInicial !== "");
 
   function alternar(iso: number) {
     setDias((atual) => {
@@ -129,11 +136,17 @@ export function QuandoValeAPromocao({
             label={banner ? "Aparece a partir de" : "Começa em"}
             name="inicio"
             modo="dataHora"
+            valorInicial={inicioInicial}
             hint={banner ? "Em branco: aparece agora." : "Em branco: começa agora."}
           />
           {temFim ? (
             <div className="flex flex-col">
-              <CampoDataHora label={banner ? "Sai do ar em" : "Termina em"} name="fim" modo="dataHora" />
+              <CampoDataHora
+                label={banner ? "Sai do ar em" : "Termina em"}
+                name="fim"
+                modo="dataHora"
+                valorInicial={fimInicial}
+              />
               <button
                 type="button"
                 onClick={() => setTemFim(false)}
