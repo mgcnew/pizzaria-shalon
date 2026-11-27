@@ -852,45 +852,79 @@ export async function salvarPromocao(
 }
 
 /**
+ * O que o banco respondeu, dito para a dona. Antes estas ações só gravavam o
+ * erro no log e a tela não mudava: parecia que o botão não fazia nada.
+ */
+function motivoDaPromocao(error: { code?: string; message?: string }, acao: string): string {
+  if (error.code === "23503") {
+    return "Um banner leva a esta promoção. Troque o destino do banner antes de excluir.";
+  }
+  if (error.code === "23514") {
+    return "Um item desta promoção é um produto com tamanhos, e promoção nele vale por tamanho. Edite a promoção e escolha os tamanhos.";
+  }
+  if (error.code === "23P01") {
+    return "Outra promoção ativa já vale para um destes itens nos mesmos dias.";
+  }
+  return `Não foi possível ${acao} a promoção agora. Tente de novo.`;
+}
+
+/**
  * Mostra ou oculta a faixa da promoção na vitrine do cardápio. Não mexe em
  * preço, dias nem vigência: oculta, ela continua valendo e acessível pelo
  * banner.
  */
-export async function alternarVitrinePromocao(form: FormData): Promise<void> {
+export async function alternarVitrinePromocao(form: FormData): Promise<void | { erro: string }> {
   const campanha = String(form.get("campanha") ?? "");
   const mostrar = String(form.get("mostrar")) === "true";
-  if (!campanha) return;
+  if (!campanha) return { erro: "Promoção inválida." };
   const supabase = await getSupabaseServerClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("promotions")
-    .update({ show_on_menu: mostrar })
+    .update({ show_on_menu: mostrar }, { count: "exact" })
     .eq("campaign_id", campanha);
-  if (error) logger.error("catalogo:alternarVitrinePromocao", { code: (error as { code?: string }).code });
+  if (error) {
+    logger.error("catalogo:alternarVitrinePromocao", { code: (error as { code?: string }).code });
+    return { erro: motivoDaPromocao(error, mostrar ? "mostrar" : "ocultar") };
+  }
+  if (!count) return { erro: "Você não tem permissão para alterar promoções." };
   revalidatePath(ROTA);
   revalidatePath("/");
 }
 
 /** Pausa ou retoma a promoção INTEIRA (todos os itens), mantendo dias e datas. */
-export async function alternarAtivoPromocao(form: FormData): Promise<void> {
+export async function alternarAtivoPromocao(form: FormData): Promise<void | { erro: string }> {
   const campanha = String(form.get("campanha") ?? "");
   const ativar = String(form.get("ativar")) === "true";
-  if (!campanha) return;
+  if (!campanha) return { erro: "Promoção inválida." };
   const supabase = await getSupabaseServerClient();
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from("promotions")
-    .update({ is_active: ativar })
+    .update({ is_active: ativar }, { count: "exact" })
     .eq("campaign_id", campanha);
-  if (error) logger.error("catalogo:alternarAtivoPromocao", { code: (error as { code?: string }).code });
+  if (error) {
+    logger.error("catalogo:alternarAtivoPromocao", { code: (error as { code?: string }).code });
+    return { erro: motivoDaPromocao(error, ativar ? "retomar" : "pausar") };
+  }
+  if (!count) return { erro: "Você não tem permissão para alterar promoções." };
   revalidatePath(ROTA);
+  revalidatePath("/");
 }
 
-export async function removerPromocao(form: FormData): Promise<void> {
+export async function removerPromocao(form: FormData): Promise<void | { erro: string }> {
   const campanha = String(form.get("campanha") ?? "");
-  if (!campanha) return;
+  if (!campanha) return { erro: "Promoção inválida." };
   const supabase = await getSupabaseServerClient();
-  const { error } = await supabase.from("promotions").delete().eq("campaign_id", campanha);
-  if (error) logger.error("catalogo:removerPromocao", { code: (error as { code?: string }).code });
+  const { error, count } = await supabase
+    .from("promotions")
+    .delete({ count: "exact" })
+    .eq("campaign_id", campanha);
+  if (error) {
+    logger.error("catalogo:removerPromocao", { code: (error as { code?: string }).code });
+    return { erro: motivoDaPromocao(error, "excluir") };
+  }
+  if (!count) return { erro: "Você não tem permissão para excluir promoções." };
   revalidatePath(ROTA);
+  revalidatePath("/");
 }
 
 // ------------------------------------------------------------------- banners

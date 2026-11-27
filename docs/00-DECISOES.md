@@ -5685,3 +5685,23 @@ Formalizado em RN-CLI-004 e em 03 §11.
 **Onde foi formalizada:** `supabase/migrations/20261119110000_cliente_valorizado.sql`,
 `supabase/tests/cliente_valorizado.sql`, `src/domain/clientes/valorizacao.ts`,
 `src/app/(publico)/_ui/BoasVindasDoCliente.tsx` e `MarcoDoPedido.tsx`.
+
+---
+
+## D-2026-11-26-188 — Pausar, ocultar e excluir promoção voltam a funcionar
+
+**Problema (Marcelo, 26/11/2026).** Na promoção "Terça a Quinta", Pausar, Ocultar e Excluir
+não faziam nada. Causas: (1) um item da promoção é por PRODUTO na Calabria, que tem tamanhos;
+o gatilho de alvo coerente (RN-PROMO-003) rodava em qualquer alteração e recusava até a pausa;
+(2) um banner aponta para a promoção, e o banco não deixa excluir o que é destino de banner.
+As ações engoliam o erro, então a tela parecia não reagir.
+
+**Correção.** Migration 0186: os gatilhos de alvo e de sobreposição só conferem ao criar e
+quando muda o que eles protegem; ocultar e pausar não esbarram mais neles. As ações passam
+a dizer o motivo ao lado do botão (banner apontando, item com tamanhos, sobreposição, falta
+de permissão). Excluir continua recusado enquanto um banner levar à promoção: troca-se o
+destino do banner antes. O item da Calabria por produto não tem efeito no preço (o preço da
+pizza é por tamanho) e deve ser trocado pelos tamanhos na edição da promoção.
+
+**Onde foi formalizada:** `supabase/migrations/20261126100000_promocao_pausa_sem_revalidar_alvo.sql`,
+`src/application/catalogo/acoes.ts` e `BotaoAcao.tsx`.

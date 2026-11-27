@@ -58,7 +58,8 @@ export function BotaoAcao({
   tom = "neutro",
   confirmar,
 }: {
-  acao: (form: FormData) => Promise<void>;
+  /** Pode devolver `{ erro }`: o motivo aparece ao lado do botão (26/11/2026). */
+  acao: (form: FormData) => Promise<void | { erro: string }>;
   campos: Record<string, string>;
   children: ReactNode;
   tom?: "neutro" | "perigo";
@@ -66,9 +67,17 @@ export function BotaoAcao({
   confirmar?: string;
 }) {
   const [armado, setArmado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function executar(form: FormData) {
+    setErro(null);
+    const r = await acao(form);
+    setArmado(false);
+    if (r && "erro" in r) setErro(r.erro);
+  }
 
   return (
-    <form action={acao} className="flex flex-wrap items-center gap-2">
+    <form action={executar} className="flex flex-wrap items-center gap-2">
       {Object.entries(campos).map(([nome, valor]) => (
         <input key={nome} type="hidden" name={nome} value={valor} />
       ))}
@@ -97,6 +106,11 @@ export function BotaoAcao({
           ) : null}
         </>
       )}
+      {erro ? (
+        <span role="alert" className="basis-full text-[12.5px] font-semibold text-tdf">
+          {erro}
+        </span>
+      ) : null}
     </form>
   );
 }
