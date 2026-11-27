@@ -5688,7 +5688,7 @@ Formalizado em RN-CLI-004 e em 03 §11.
 
 ---
 
-## D-2026-11-26-188 — Pausar, ocultar e excluir promoção voltam a funcionar
+## D-2026-11-26-194 — Pausar, ocultar e excluir promoção voltam a funcionar
 
 **Problema (Marcelo, 26/11/2026).** Na promoção "Terça a Quinta", Pausar, Ocultar e Excluir
 não faziam nada. Causas: (1) um item da promoção é por PRODUTO na Calabria, que tem tamanhos;

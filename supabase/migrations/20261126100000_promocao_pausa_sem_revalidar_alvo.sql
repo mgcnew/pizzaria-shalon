@@ -1,5 +1,5 @@
 -- 0186 — Pausar e ocultar promoção sem esbarrar em regra de cadastro
--- D-2026-11-26-188 · RN-PROMO-003, RN-PROMO-004
+-- D-2026-11-26-194 · RN-PROMO-003, RN-PROMO-004
 --
 -- Os dois gatilhos de `promotions` rodavam em QUALQUER update. Um item antigo
 -- incoerente (promoção por produto num produto que depois ganhou tamanhos)
