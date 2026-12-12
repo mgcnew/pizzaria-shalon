@@ -6,7 +6,7 @@ export function ModalCarregando({ titulo }: { titulo: string }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-70 flex overflow-y-auto bg-bg lg:items-center lg:justify-center lg:bg-[var(--shalon-scrim-sheet)] lg:p-6"
+      className="carregamento-tardio fixed inset-0 z-70 flex overflow-y-auto bg-bg lg:items-center lg:justify-center lg:bg-[var(--shalon-scrim-sheet)] lg:p-6"
     >
       <span className="sr-only">Carregando {titulo}</span>
       <section className="motion-modal-in relative flex min-h-full w-full flex-col bg-bg lg:min-h-0 lg:max-h-[88vh] lg:max-w-[760px] lg:overflow-hidden lg:rounded-18 lg:border lg:border-border-shalon lg:bg-surface lg:shadow-[0_22px_70px_rgb(30_24_20/0.26)]">

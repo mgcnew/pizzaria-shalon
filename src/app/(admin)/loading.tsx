@@ -2,7 +2,7 @@ import { Skeleton } from "@/ui/patterns";
 
 export default function LoadingAdmin() {
   return (
-    <div role="status" aria-live="polite" className="motion-tab-in flex flex-col gap-4 px-4 py-5">
+    <div role="status" aria-live="polite" className="carregamento-tardio flex flex-col gap-4 px-4 py-5">
       <span className="sr-only">Carregando conteúdo</span>
       <div className="flex items-center justify-between gap-4">
         <div className="flex w-full max-w-[360px] flex-col gap-2">

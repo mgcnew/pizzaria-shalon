@@ -125,6 +125,12 @@ cima. Por isso rota nova, inclusive de detalhe, nasce com o seu. O de
 tem o seu `loading.tsx`, com peças em `src/app/(publico)/_ui/Esqueletos.tsx`.
 O skeleton do grupo `(publico)/loading.tsx` é o da página inicial.
 
+**O skeleton só aparece se a página demorar mais de 150 ms** (D-2026-12-19-199).
+O `loading.tsx` continua entrando no clique e pré-carregando a rota, mas fica
+invisível nos primeiros 150 ms (classe `carregamento-tardio`): página rápida
+troca direto, sem piscar os blocos cinza; página lenta mostra o skeleton de uma
+vez, sem animação.
+
 **Navegação que muda só a query não mostra `loading.tsx`.** É o caso de aba,
 filtro, período e modal aberto por query (detalhes e comanda do pedido,
 ferramentas do cardápio). O Next mantém a tela anterior até o servidor

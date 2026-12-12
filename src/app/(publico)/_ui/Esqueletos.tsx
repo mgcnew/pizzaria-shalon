@@ -23,7 +23,7 @@ export function TelaPublicaCarregando({
   children: ReactNode;
 }) {
   return (
-    <div role="status" aria-live="polite" className={`motion-tab-in ${className}`}>
+    <div role="status" aria-live="polite" className={`carregamento-tardio ${className}`}>
       <span className="sr-only">Carregando {nome}</span>
       {children}
     </div>

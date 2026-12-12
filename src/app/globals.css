@@ -150,6 +150,25 @@
   scroll-behavior: auto !important;
 }
 
+/*
+ * SKELETON SÓ QUANDO DEMORA (D-2026-12-19-199). O `loading.tsx` entra no
+ * clique; se a página chega em menos de 150 ms, ele nunca fica visível e a
+ * troca é direta, sem piscar. Passado esse tempo, aparece de uma vez. Não é
+ * movimento (duração zero), por isso fica fora da regra acima.
+ */
+.carregamento-tardio {
+  animation: shalonRevelar 0s linear 150ms both !important;
+}
+
+@keyframes shalonRevelar {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .animate-spin {
     animation: var(--animate-spin) !important;

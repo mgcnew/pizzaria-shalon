@@ -5781,3 +5781,17 @@ abre o detalhe já com os tamanhos.
 
 **Onde foi formalizada:** `NovoPedido.tsx` (modo `telaCheia`), `EscolherProduto.tsx`
 (detalhe na coluna da direita) e `pedidos/novo/page.tsx`.
+
+---
+
+## D-2026-12-19-199 — Skeleton só quando a página demora
+
+**Pedido (Marcelo, 19/12/2026).** Os skeletons pareciam forçados. Não havia espera
+artificial: eles cobrem o tempo do servidor (0,1 s a 0,7 s pelo registro), mas nas telas
+rápidas piscavam por um instante. Agora o `loading.tsx` fica invisível nos primeiros 150 ms
+e só aparece se a página demorar mais que isso. O pré-carregamento das rotas e a resposta
+ao clique continuam (D-87). Vale para o painel, os modais de produto e o cardápio público.
+Junto, o carregamento do novo pedido passou a ter o formato da tela inteira.
+
+**Onde foi formalizada:** `src/app/globals.css` (`carregamento-tardio`) e os invólucros
+`TelaCarregando`, `TelaPublicaCarregando`, `ModalCarregando` e `(admin)/loading.tsx`.
