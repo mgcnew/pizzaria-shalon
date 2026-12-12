@@ -47,7 +47,7 @@ export function SeletorDePeriodo({
             className={[
               "motion-interactive relative inline-flex min-h-touch shrink-0 items-center whitespace-nowrap rounded-11 px-[14px] text-[13.5px] font-semibold transition-colors",
               ativo
-                ? "bg-cta text-cta-fg"
+                ? "bg-sel text-sel-fg"
                 : "border-[1.5px] border-border-shalon text-ink hover:border-brand-orange",
             ].join(" ")}
           >

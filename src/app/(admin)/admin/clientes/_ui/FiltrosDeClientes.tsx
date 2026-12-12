@@ -41,7 +41,7 @@ function Chip({
       className={[
         "motion-interactive relative inline-flex min-h-touch items-center justify-center rounded-11 px-3 text-[13px] font-semibold transition-colors",
         ativo
-          ? "bg-cta text-cta-fg"
+          ? "bg-sel text-sel-fg"
           : "border-[1.5px] border-border-shalon bg-surface text-ink hover:border-brand-orange",
       ].join(" ")}
     >

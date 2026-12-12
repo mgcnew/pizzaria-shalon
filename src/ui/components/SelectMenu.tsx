@@ -322,7 +322,8 @@ export function SelectMenu({
             );
           })}
         </div>,
-        document.body,
+        // Dentro do painel, o portal fica nele: herda as cores do painel (D-202).
+        document.querySelector<HTMLElement>("[data-painel]") ?? document.body,
       ) : null}
 
       {hint ? (

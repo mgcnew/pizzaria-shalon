@@ -110,7 +110,7 @@ export default async function Page({
               className={[
                 "motion-interactive relative inline-flex min-h-touch shrink-0 items-center whitespace-nowrap rounded-11 px-[13px] text-[13px] font-semibold transition-colors",
                 r.tipo === escolhido
-                  ? "bg-cta text-cta-fg"
+                  ? "bg-sel text-sel-fg"
                   : "border-[1.5px] border-border-shalon text-ink hover:border-brand-orange",
               ].join(" ")}
             >

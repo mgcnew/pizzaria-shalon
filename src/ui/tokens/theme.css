@@ -43,6 +43,8 @@
 
   --color-cta: var(--shalon-cta-bg);
   --color-cta-fg: var(--shalon-cta-fg);
+  --color-sel: var(--shalon-sel-bg);
+  --color-sel-fg: var(--shalon-sel-fg);
 
   --color-tw: var(--shalon-tw);
   --color-twb: var(--shalon-twb);

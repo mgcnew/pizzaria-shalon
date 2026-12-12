@@ -5819,3 +5819,27 @@ ficava cortado. No celular, o tema segue na folha "Mais".
 
 **Onde foi formalizada:** `AlternarTema` em `SeletorDeTema.tsx`, `MenuUsuarioAdmin.tsx` e
 `src/app/(admin)/layout.tsx`.
+
+---
+
+## D-2026-12-19-202 — Painel no modo claro: cinza neutro, menos peso e vermelho só na ação
+
+**Pedido (Marcelo, 19/12/2026).** O modo claro do painel estava amarelado e pesado, sem
+hierarquia. Com referências do Mobbin (Square, Todoist e Bonsai: fundo cinza muito claro,
+barra lateral quase branca, cartões brancos, uma só ação colorida por tela) e o guia
+"quieter" do impeccable:
+
+1. **Cores, só no painel e só no claro** (`[data-painel]`): fundo `#f4f4f3` (era bege
+   `#f7f2ea`), superfície elevada `#fafaf9`, bordas `#e6e5e3`, barra lateral `#fbfbfa`,
+   neutros sem amarelo. O cardápio público e o modo escuro não mudam.
+2. **Item ativo do menu:** vermelho bem leve com texto vermelho, no lugar do amarelo com
+   faixa laranja à esquerda.
+3. **Selecionado ≠ ação:** abas, filtros e períodos selecionados ficam num tom escuro
+   neutro (`--shalon-sel-*`). O vermelho fica para a ação principal (ex.: "+ Novo pedido").
+4. **Peso:** as bordas de 1,5px de campos e botões viram 1px no painel.
+5. As listas que abrem por portal (seleção e data) herdam as cores do painel.
+
+Altera tokens aprovados (CLAUDE.md §7 e §44-A.2) por decisão explícita do Marcelo.
+
+**Onde foi formalizada:** `src/ui/tokens/tokens.css` e `theme.css`, `data-painel` em
+`src/app/(admin)/layout.tsx`, `MenuLateralAdmin.tsx` e os estados selecionados.

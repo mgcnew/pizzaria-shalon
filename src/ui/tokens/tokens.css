@@ -46,6 +46,11 @@
   /* --- CTA: trocado pelo tema de acento (ver [data-acento]) -------------- */
   --shalon-cta-bg: var(--shalon-brand-yellow);
   --shalon-cta-fg: var(--shalon-ink);
+  /* Estado SELECIONADO de abas, filtros e segmentos (D-2026-12-19-202). Por
+     padrão é o próprio CTA; o painel claro o troca por um tom escuro neutro,
+     para o vermelho ficar só na ação principal. */
+  --shalon-sel-bg: var(--shalon-cta-bg);
+  --shalon-sel-fg: var(--shalon-cta-fg);
 
   /* Barras dos gráficos do dashboard (14/10/2026): uma série, uma cor da
      marca. Contraste medido contra o cartão: vermelho 5,7:1 no claro; no
@@ -185,6 +190,55 @@
 [data-acento="vermelho"] {
   --shalon-cta-bg: #c4291c;
   --shalon-cta-fg: #ffffff;
+}
+
+/* =========================================================================
+ * PAINEL NO MODO CLARO — NEUTRO (D-2026-12-19-202)
+ *
+ * O bege da marca ficou no cardápio público. No administrativo, ferramenta de
+ * trabalho, o fundo é um cinza bem claro com um fio de calor (para conversar
+ * com o vermelho e o laranja), as superfícies são brancas, a barra lateral é
+ * quase branca e o amarelo sai dos estados neutros. A cor fica para o que
+ * importa: a ação principal, os status e os alertas.
+ * Só vale no claro e só dentro do painel (`data-painel`).
+ * ========================================================================= */
+
+:root:not([data-tema="escuro"]) [data-painel] {
+  --shalon-bg: #f4f4f3;
+  --shalon-elev: #fafaf9;
+  --shalon-border: #e6e5e3;
+  --shalon-ink-2: #55514c;
+  /* 5,3:1 sobre o fundo e 5,8:1 sobre o branco. */
+  --shalon-muted: #6b6661;
+  --shalon-disabled: #d3d1ce;
+
+  --shalon-tn: #f1f0ee;
+  --shalon-tnb: #e3e1de;
+  --shalon-tnf: #55514c;
+
+  --shalon-grafico-trilha: #efeeec;
+  --shalon-grafico-neutro: #98928b;
+
+  --shalon-admin-nav-bg: #fbfbfa;
+  --shalon-admin-nav-border: #ebeae8;
+  --shalon-admin-nav-text: #262321;
+  --shalon-admin-nav-muted: #6b6661;
+  --shalon-admin-nav-icon: #f2f1ef;
+  /* Item ativo: um tom de vermelho bem leve, no lugar do amarelo. 6,2:1. */
+  --shalon-admin-nav-active: #fbeeec;
+  --shalon-admin-nav-active-fg: #b1261b;
+
+  --shalon-sel-bg: #2b2825;
+  --shalon-sel-fg: #ffffff;
+
+  --shalon-scrim-sheet: rgb(28 26 24 / 0.42);
+  --shalon-scrim-drawer: rgb(28 26 24 / 0.46);
+}
+
+/* Controles mais leves no painel: a borda de 1,5px dos campos e botões vira
+   1px. A forma e a cor continuam; só o peso cai. */
+[data-painel] .border-\[1\.5px\] {
+  border-width: 1px;
 }
 
 /* =========================================================================

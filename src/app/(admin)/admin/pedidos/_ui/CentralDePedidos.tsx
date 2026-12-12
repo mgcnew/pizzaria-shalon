@@ -82,7 +82,7 @@ function ChipDoFiltro({
       className={[
         "motion-interactive inline-flex min-h-touch shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-11 px-3 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange",
         ativo
-          ? "border-[1.5px] border-transparent bg-cta text-cta-fg"
+          ? "border-[1.5px] border-transparent bg-sel text-sel-fg"
           : "border-[1.5px] border-border-shalon bg-surface text-ink hover:border-brand-orange",
       ].join(" ")}
     >
@@ -90,7 +90,7 @@ function ChipDoFiltro({
       <span
         className={[
           "min-w-[22px] rounded-pill px-[7px] py-[1px] text-center text-[12px] font-bold tabular-nums",
-          ativo ? "bg-cta-fg/20 text-cta-fg" : destacar ? "bg-td text-tdf" : "bg-elev text-ink-2",
+          ativo ? "bg-sel-fg/20 text-sel-fg" : destacar ? "bg-td text-tdf" : "bg-elev text-ink-2",
         ].join(" ")}
       >
         {quantidade}

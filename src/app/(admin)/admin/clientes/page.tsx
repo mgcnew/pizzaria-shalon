@@ -162,7 +162,7 @@ export default async function Page({
                 className={[
                   "inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-pill px-3.5 text-[13px] font-semibold no-underline transition-colors",
                   ativo
-                    ? "bg-cta text-cta-fg"
+                    ? "bg-sel text-sel-fg"
                     : sg.n === 0
                       ? "text-muted hover:bg-elev"
                       : "text-ink hover:bg-elev",

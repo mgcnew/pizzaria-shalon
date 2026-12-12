@@ -152,7 +152,7 @@ export function TransferirPedido({
               className={[
                 "min-h-touch cursor-pointer rounded-11 px-3 text-[13px] font-semibold transition-colors",
                 motivo === m
-                  ? "border-[1.5px] border-transparent bg-cta text-cta-fg"
+                  ? "border-[1.5px] border-transparent bg-sel text-sel-fg"
                   : "border-[1.5px] border-border-shalon bg-surface text-ink hover:border-brand-orange",
               ].join(" ")}
             >

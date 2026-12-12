@@ -60,7 +60,7 @@ export default async function LayoutAdmin({
 
   return (
     <ProvedorDeNotificacoes appUserId={sessao.appUserId} ativo={veNotificacoes}>
-    <div data-acento="vermelho" className="flex min-h-screen bg-bg">
+    <div data-acento="vermelho" data-painel className="flex min-h-screen bg-bg">
       <RegistrarPwaAdmin />
       {/* Só age no aparelho marcado como impressora do balcão (D-2026-10-08-116). */}
       {veNotificacoes ? <EstacaoDeImpressao /> : null}

@@ -47,7 +47,7 @@ export function Abas({
               "relative inline-flex min-h-[42px] shrink-0 items-center rounded-pill border-[1.5px] px-[14px]",
               "text-[13.5px] font-semibold",
               ativa
-                ? "border-cta bg-cta text-cta-fg"
+                ? "border-sel bg-sel text-sel-fg"
                 : "border-border-shalon bg-surface text-ink-2 hover:border-brand-orange",
             ].join(" ")}
           >
@@ -102,7 +102,7 @@ export function AbasComIcones({
                 "relative flex min-h-touch min-w-0 flex-col items-center justify-center gap-[2px] rounded-12 border-[1.5px] py-1",
                 "md:inline-flex md:min-h-[42px] md:flex-row md:rounded-pill md:px-[14px] md:py-0",
                 ativa
-                  ? "border-cta bg-cta text-cta-fg"
+                  ? "border-sel bg-sel text-sel-fg"
                   : "border-border-shalon bg-surface text-ink-2 hover:border-brand-orange",
               ].join(" ")}
             >

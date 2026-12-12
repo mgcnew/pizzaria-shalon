@@ -420,7 +420,7 @@ export function NotasRapidas({
                 onClick={() => trocarAba(qual)}
                 className={[
                   "min-h-[32px] cursor-pointer rounded-pill border-0 px-3 text-[12.5px] font-semibold",
-                  aba === qual ? "bg-cta text-cta-fg" : "bg-transparent text-ink-2 hover:bg-elev",
+                  aba === qual ? "bg-sel text-sel-fg" : "bg-transparent text-ink-2 hover:bg-elev",
                 ].join(" ")}
               >
                 {qual === "abertas" ? `Em aberto${abertas > 0 ? ` (${abertas})` : ""}` : "Concluídas"}

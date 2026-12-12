@@ -198,7 +198,7 @@ export function MenuLateralAdmin({
                   className={[
                     "motion-interactive group flex min-h-touch items-center gap-2.5 rounded-10 border-l-[3px] px-2.5 py-2 text-[13.5px] transition-colors [@media(max-height:720px)]:py-1.5",
                     ativo
-                      ? "border-brand-orange bg-admin-nav-active font-semibold text-admin-nav-text"
+                      ? "border-transparent bg-admin-nav-active font-semibold text-admin-nav-active-fg"
                       : "border-transparent font-medium text-admin-nav-text hover:bg-admin-nav-icon",
                   ].join(" ")}
                 >
