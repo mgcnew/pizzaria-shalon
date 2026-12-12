@@ -164,6 +164,10 @@ export function NovoPedido({
 
   const [itens, setItens] = useState<ItemDoRascunho[]>([]);
   const [observacao, setObservacao] = useState("");
+  // Tela inteira (D-2026-12-19-208): o formulário do endereço e a observação
+  // ficam recolhidos até alguém precisar deles.
+  const [enderecoAberto, setEnderecoAberto] = useState(false);
+  const [observacaoAberta, setObservacaoAberta] = useState(false);
 
   const [formaId, setFormaId] = useState("");
   const [precisaTroco, setPrecisaTroco] = useState(false);
@@ -560,6 +564,9 @@ export function NovoPedido({
     if (!primeira) return;
     setMostrarFaltas(true);
     setAvisoDeFaltas(true);
+    if ([CAMPOS.rua, CAMPOS.numero, CAMPOS.bairro, CAMPOS.cidade, CAMPOS.uf].includes(primeira.campo as never)) {
+      setEnderecoAberto(true);
+    }
     if (emModal && primeira.etapa !== etapa) mudarEtapa(primeira.etapa);
     focarCampoDepoisDeDesenhar(primeira.campo);
   }
@@ -693,17 +700,6 @@ export function NovoPedido({
             : cotando
               ? "calculando…"
               : "calculada ao lançar";
-  // A taxa em número, quando já se sabe; nula enquanto calcula ou falhou.
-  const taxaConhecida: number | null =
-    modalidade === "pickup"
-      ? 0
-      : usarTaxaManual && taxaManualValor !== null
-        ? taxaManualValor
-        : usarTrocaDaTaxa && taxaTrocadaValor !== null
-          ? taxaTrocadaValor
-          : cotacao?.ok
-            ? cotacao.taxa
-            : null;
   const enderecoDoResumo =
     logradouro.trim() !== ""
       ? [
@@ -828,9 +824,12 @@ export function NovoPedido({
     />
   </fieldset>
   );
-  const blocoEndereco = modalidade === "delivery" ? (
-    <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
-      <legend className="px-1 text-[15px] font-bold text-ink">Endereço de entrega</legend>
+  // O endereço em três peças (D-2026-12-19-208): a tela inteira as arruma na
+  // faixa do cliente; o modal e a página continuam com o bloco de sempre.
+  // Na tela larga (modal do desktop ou tela inteira) o endereço cabe em menos linhas.
+  const compacto = emModal || telaCheia;
+  const enderecosSalvos = (
+    <>
       {reconhecido !== null && !bloqueado && reconhecido.enderecos.length > 0 ? (
         <EnderecosSalvos
           enderecos={reconhecido.enderecos}
@@ -838,6 +837,11 @@ export function NovoPedido({
           aoEscolher={aplicarEndereco}
         />
       ) : null}
+    </>
+  );
+  const formularioDeEndereco = (
+    <>
+      <div className={compacto ? "lg:max-w-[260px]" : undefined}>
       <Input
         label="CEP (opcional)"
         value={cep}
@@ -847,12 +851,14 @@ export function NovoPedido({
         }}
         inputMode="numeric"
         maxLength={12}
-        hint={
-          buscandoCep
-            ? "Buscando o endereço…"
-            : (avisoCep ?? "Se souber, comece por aqui: a gente completa rua, bairro e cidade.")
-        }
+        {...(buscandoCep
+          ? { hint: "Buscando o endereço…" }
+          : avisoCep
+            ? { hint: avisoCep }
+            : {})}
+        info="Se souber, comece por aqui: a gente completa rua, bairro e cidade."
       />
+      </div>
       {taxaCombinada ? (
         <p className="m-0 rounded-12 border border-tib bg-ti px-3 py-2 text-[13px] text-tif">
           <span className="font-semibold">
@@ -895,13 +901,13 @@ export function NovoPedido({
         <div className="col-span-3">
           <Input id={CAMPOS.numero} erro={erroDo(CAMPOS.numero)} label="Número" value={numero} onChange={(e) => setNumero(e.target.value)} maxLength={20} />
         </div>
-        <div className={`col-span-12 ${emModal ? "lg:col-span-5" : ""}`}>
+        <div className={`col-span-12 ${compacto ? "lg:col-span-5" : ""}`}>
           <Input id={CAMPOS.bairro} erro={erroDo(CAMPOS.bairro)} label="Bairro" value={bairro} onChange={(e) => setBairro(e.target.value)} maxLength={80} />
         </div>
-        <div className={`col-span-9 ${emModal ? "lg:col-span-5" : ""}`}>
+        <div className={`col-span-9 ${compacto ? "lg:col-span-5" : ""}`}>
           <Input id={CAMPOS.cidade} erro={erroDo(CAMPOS.cidade)} label="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} />
         </div>
-        <div className={`col-span-3 ${emModal ? "lg:col-span-2" : ""}`}>
+        <div className={`col-span-3 ${compacto ? "lg:col-span-2" : ""}`}>
           <Input
             id={CAMPOS.uf}
             erro={erroDo(CAMPOS.uf)}
@@ -911,25 +917,30 @@ export function NovoPedido({
             maxLength={2}
           />
         </div>
-        <div className={`col-span-12 ${emModal ? "lg:col-span-6" : ""}`}>
+        <div className={`col-span-12 ${compacto ? "lg:col-span-6" : ""}`}>
           <Input
             label="Complemento"
             value={complemento}
             onChange={(e) => setComplemento(e.target.value)}
             maxLength={80}
-            hint="Não entra no cálculo da distância."
+            info="Não entra no cálculo da distância."
           />
         </div>
-        <div className={`col-span-12 ${emModal ? "lg:col-span-6" : ""}`}>
+        <div className={`col-span-12 ${compacto ? "lg:col-span-6" : ""}`}>
           <Input
             label="Ponto de referência"
             value={referencia}
             onChange={(e) => setReferencia(e.target.value)}
             maxLength={160}
-            hint="Não entra no cálculo da distância."
+            info="Não entra no cálculo da distância."
           />
         </div>
       </div>
+    </>
+  );
+  const statusDaTaxa =
+    modalidade !== "delivery" ? null : (
+    <>
       {/* Prévia da taxa, logo abaixo do endereço. */}
       {cotando ? (
         <p role="status" className="m-0 rounded-12 bg-elev px-3 py-2.5 text-[13.5px] text-ink-2">
@@ -1023,11 +1034,20 @@ export function NovoPedido({
               : " Informe a taxa no campo logo abaixo do CEP."
             : ""}
         </p>
-      ) : (
+      ) : null}
+    </>
+  );
+  const blocoEndereco = modalidade === "delivery" ? (
+    <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
+      <legend className="px-1 text-[15px] font-bold text-ink">Endereço de entrega</legend>
+      {enderecosSalvos}
+      {formularioDeEndereco}
+      {statusDaTaxa}
+      {!cotando && !cotacao ? (
         <p className="m-0 text-[12.5px] text-muted">
           Com rua, número, bairro e cidade preenchidos, a taxa aparece aqui.
         </p>
-      )}
+      ) : null}
     </fieldset>
   ) : null;
   const blocoPagamento = (
@@ -1156,6 +1176,215 @@ export function NovoPedido({
       aoAdicionar={(novos) => setItens((lista) => [...lista, ...novos])}
     />
   ) : null;
+  /*
+   * FAIXA DO CLIENTE da tela inteira (D-2026-12-19-208), no alto do cardápio:
+   * telefone com "+ Novo cliente" ao lado, nome e taxa; embaixo o endereço
+   * (entrega) e a forma de pagamento em botões. Achado o cliente pelo
+   * telefone, nome, endereço e taxa se preenchem como antes.
+   */
+  const rotuloDaFaixa = "mb-[6px] block text-[14px] font-semibold text-ink";
+  const faixaDoCliente = (
+    <section aria-label="Cliente" className="flex flex-col rounded-16 border border-border-shalon bg-surface">
+      <div className="flex flex-col gap-3 p-4">
+        <div
+          className={[
+            "grid items-start gap-3",
+            modalidade === "delivery"
+              ? "md:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)_150px]"
+              : "md:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)]",
+          ].join(" ")}
+        >
+          <Input
+            id={CAMPOS.whatsapp}
+            erro={erroDo(CAMPOS.whatsapp)}
+            label="Telefone do cliente"
+            value={whatsapp}
+            onChange={(e) => mudarWhatsapp(e.target.value)}
+            inputMode="tel"
+            maxLength={24}
+            placeholder="(00) 00000-0000"
+            info="Opcional. Cliente já cadastrado é reconhecido pelo WhatsApp e traz nome, endereço e taxa. Sem ele, o pedido não entra no histórico do cliente nem pode ir para o fiado."
+          />
+          {reconhecido === null ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (modalidade === "delivery") setEnderecoAberto(true);
+                focarCampoDepoisDeDesenhar(CAMPOS.nome);
+              }}
+              className="motion-interactive inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-12 md:mt-[27px] border border-border-shalon bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-elev"
+            >
+              <span aria-hidden="true" className="text-[17px] leading-none">+</span>
+              Novo cliente
+            </button>
+          ) : (
+            <span aria-hidden="true" className="hidden md:block" />
+          )}
+          <Input
+            id={CAMPOS.nome}
+            erro={erroDo(CAMPOS.nome)}
+            label="Nome do cliente"
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            maxLength={120}
+          />
+          {modalidade === "delivery" ? (
+            <div>
+              <span className={rotuloDaFaixa}>Taxa de entrega</span>
+              <p
+                role="status"
+                className="m-0 flex min-h-[50px] items-center rounded-12 border border-border-shalon bg-elev px-[14px] text-[16px] tabular-nums text-ink"
+              >
+                {cotando ? (
+                  <span className="text-[14px] text-muted">calculando…</span>
+                ) : taxaDaTela !== null ? (
+                  formatBRL(taxaDaTela)
+                ) : (
+                  <span className="text-muted">R$ —</span>
+                )}
+              </p>
+            </div>
+          ) : null}
+        </div>
+        {consultando ? (
+          <p className="m-0 text-[12.5px] text-muted" role="status">
+            Procurando cliente…
+          </p>
+        ) : reconhecido !== null ? (
+          <ResumoDoCliente dados={reconhecido} />
+        ) : null}
+      </div>
+
+      {modalidade === "delivery" ? (
+        <div className="flex flex-col gap-3 border-t border-border-shalon p-4">
+          <span className="text-[14px] font-semibold text-ink">Endereço de entrega</span>
+          {enderecosSalvos}
+          {enderecoAberto ? (
+            <>
+              {formularioDeEndereco}
+              <button
+                type="button"
+                onClick={() => setEnderecoAberto(false)}
+                className="min-h-touch cursor-pointer self-start rounded-11 border border-border-shalon bg-surface px-4 text-[13.5px] font-semibold text-ink hover:bg-elev"
+              >
+                Pronto
+              </button>
+            </>
+          ) : enderecoDoResumo !== null && enderecoSalvoId === null ? (
+            <div className="flex items-center justify-between gap-3 rounded-12 border border-border-shalon px-3 py-2.5">
+              <span className="min-w-0 text-[14px] text-ink">{enderecoDoResumo}</span>
+              <button
+                type="button"
+                onClick={() => setEnderecoAberto(true)}
+                className="min-h-touch shrink-0 cursor-pointer border-0 bg-transparent px-1 text-[13.5px] font-semibold text-ink-2 underline underline-offset-2"
+              >
+                Editar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (enderecoSalvoId !== null) aplicarEndereco(null);
+                setEnderecoAberto(true);
+              }}
+              className="motion-interactive inline-flex min-h-touch cursor-pointer items-center gap-1.5 self-start rounded-12 border border-border-shalon bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-elev"
+            >
+              <span aria-hidden="true" className="text-[17px] leading-none">+</span>
+              {reconhecido !== null && reconhecido.enderecos.length > 0 ? "Outro endereço" : "Inserir endereço"}
+            </button>
+          )}
+          <ErroDoCampo texto={enderecoAberto ? null : (erroDo(CAMPOS.rua) ?? erroDo(CAMPOS.numero) ?? erroDo(CAMPOS.bairro) ?? erroDo(CAMPOS.cidade) ?? erroDo(CAMPOS.uf))} />
+          {statusDaTaxa}
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-3 border-t border-border-shalon p-4">
+        <div id={CAMPOS.forma} tabIndex={-1} className="outline-none">
+          <span className={rotuloDaFaixa}>Como o cliente vai pagar</span>
+          {formas.length === 0 ? (
+            <p className="m-0 text-[14px] text-ink-2">Nenhuma forma de pagamento disponível para esta modalidade.</p>
+          ) : (
+            <div role="radiogroup" aria-label="Forma de pagamento" className="flex flex-wrap gap-2">
+              {formas.map((f) => {
+                const ativa = f.id === formaId;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={ativa}
+                    onClick={() => {
+                      setFormaId(f.id);
+                      setPrecisaTroco(false);
+                    }}
+                    className={[
+                      "motion-interactive min-h-touch cursor-pointer rounded-pill border px-4 text-[14px] font-semibold transition-colors",
+                      ativa ? "border-sel bg-sel text-sel-fg" : "border-border-shalon bg-surface text-ink hover:bg-elev",
+                    ].join(" ")}
+                  >
+                    {f.nome}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <ErroDoCampo texto={erroDo(CAMPOS.forma)} />
+        </div>
+        {forma?.exige_bandeira ? <BandeirasAceitas bandeiras={forma.bandeiras} /> : null}
+        {reconhecido?.pagamento_habitual && !bloqueado && formaId === "" ? (
+          <p className="m-0 text-[12.5px] text-ink-2">
+            Costuma pagar com {reconhecido.pagamento_habitual.forma}
+            {reconhecido.pagamento_habitual.pede_troco ? ", e costuma pedir troco" : ""}.
+          </p>
+        ) : null}
+        {forma?.permite_troco ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex min-h-touch cursor-pointer items-center gap-2 text-[14.5px] text-ink">
+              <input
+                type="checkbox"
+                checked={precisaTroco}
+                onChange={(e) => setPrecisaTroco(e.target.checked)}
+                className="size-[18px]"
+              />
+              Precisa de troco
+            </label>
+            {precisaTroco ? (
+              <div className="w-[180px]">
+                <Input
+                  id={CAMPOS.troco}
+                  erro={erroDo(CAMPOS.troco)}
+                  label="Troco para quanto?"
+                  value={trocoPara}
+                  onChange={(e) => setTrocoPara(e.target.value)}
+                  inputMode="decimal"
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+  const observacaoNoPedido =
+    observacaoAberta || observacao !== "" ? (
+      <Textarea
+        label="Observação do pedido"
+        value={observacao}
+        onChange={(e) => setObservacao(e.target.value)}
+        maxLength={500}
+        rows={2}
+        autoFocus={observacao === ""}
+      />
+    ) : (
+      <button
+        type="button"
+        onClick={() => setObservacaoAberta(true)}
+        className="min-h-touch cursor-pointer self-start border-0 bg-transparent p-0 text-[13.5px] font-semibold text-ink-2 hover:text-ink"
+      >
+        + Observação do pedido
+      </button>
+    );
   const conteudoDoLancamento = (
   <>
   {/* Valores só com item no pedido (D-2026-12-19-206): sem item, "R$ 0,00"
@@ -1178,7 +1407,7 @@ export function NovoPedido({
       <div className="flex items-baseline justify-between text-ink">
         <span className="text-[15px] font-semibold">Total</span>
         <span className="font-display text-[20px] font-bold tabular-nums">
-          {taxaConhecida !== null ? formatBRL(subtotal + taxaConhecida) : `${formatBRL(subtotal)} + entrega`}
+          {taxaDaTela !== null ? formatBRL(subtotal + taxaDaTela) : `${formatBRL(subtotal)} + entrega`}
         </span>
       </div>
     </div>
@@ -1300,8 +1529,9 @@ export function NovoPedido({
         </header>
 
         <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
-          <section aria-label="Cardápio" className="scrollbar-subtle min-h-0 overflow-y-auto px-3 pb-[92px] pt-4 sm:px-5 lg:pb-6">
-            {atalhosDoCliente ? <div className="mb-3">{atalhosDoCliente}</div> : null}
+          <section aria-label="Cliente e cardápio" className="scrollbar-subtle flex min-h-0 flex-col gap-4 overflow-y-auto px-3 pb-[92px] pt-4 sm:px-5 lg:pb-6">
+            {faixaDoCliente}
+            {atalhosDoCliente}
             <EscolherProduto
               aoAdicionar={(item) => setItens((lista) => [...lista, item])}
               destinoDoDetalhe={destinoDoDetalhe}
@@ -1327,7 +1557,8 @@ export function NovoPedido({
                 <div className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="m-0 text-[17px] font-bold text-ink">
-                      Pedido <span className="font-semibold text-muted">· {itens.length} {itens.length === 1 ? "item" : "itens"}</span>
+                      {modalidade === "delivery" ? "Delivery" : "Balcão"}{" "}
+                      <span className="font-semibold text-muted">· {itens.length} {itens.length === 1 ? "item" : "itens"}</span>
                     </h2>
                     <button
                       type="button"
@@ -1347,10 +1578,7 @@ export function NovoPedido({
                       listaDeItens
                     )}
                   </div>
-                  {blocoCliente}
-                  {blocoEndereco}
-                  {blocoPagamento}
-                  {blocoObservacao}
+                  {observacaoNoPedido}
                 </div>
                 <div className="shrink-0 border-t border-border-shalon bg-surface px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 sm:px-4">
                   {conteudoDoLancamento}

@@ -5923,3 +5923,27 @@ ao chegar pelo teclado; leitor de tela a recebe como descrição do campo. O `In
 a propriedade `info` para isso, reaproveitável em outros campos.
 
 **Onde foi formalizada:** `src/ui/components/Input.tsx` e `pedidos/_ui/NovoPedido.tsx`.
+
+## D-2026-12-19-208 — Novo pedido em tela inteira: faixa do cliente no alto e pedido ao lado (etapa 1)
+
+**Pedido (Marcelo, 19/12/2026),** com referências de PDV de delivery. Arrumação nova da
+tela inteira do novo pedido; nenhuma regra muda:
+
+1. **Faixa do cliente**, no alto da coluna do cardápio: Telefone do cliente (com a
+   explicação no "i"), botão **+ Novo cliente** (some quando o cliente é reconhecido;
+   leva ao nome e abre o endereço), Nome e, no delivery, a Taxa de entrega só para
+   leitura. Achado pelo telefone, o cliente traz nome, endereço e taxa como antes.
+2. **Endereço recolhido:** endereços salvos do cliente, **+ Inserir endereço** (ou
+   "Outro endereço") e, preenchido, uma linha com "Editar". O formulário abre sozinho
+   quando falta um campo dele ao lançar. Status da taxa (km, troca, erro) logo abaixo.
+3. **Pagamento em botões** ("Como o cliente vai pagar"), com bandeiras e troco como antes.
+4. **Coluna do pedido:** "Delivery · N itens" / "Balcão · N itens", a lista, **+ Observação
+   do pedido** (a observação saiu do meio do formulário) e o rodapé com total e Lançar.
+5. Dicas fixas de CEP, complemento e ponto de referência viram "i" ao lado do rótulo.
+
+O modal e a página do novo pedido continuam com os blocos de sempre. "Imprimir comanda"
+da referência ficou de fora: a comanda só sai depois do aceite (CLAUDE.md §32).
+Etapa 2 (tamanhos na própria linha do produto) ainda não feita.
+
+**Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`, `pedidos/novo/loading.tsx` e
+`src/ui/components/Input.tsx`.

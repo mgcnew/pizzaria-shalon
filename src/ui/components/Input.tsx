@@ -44,7 +44,7 @@ export function Input({ label, hint, info, labelOculto = false, erro = null, id,
             <button
               type="button"
               aria-label={`Sobre ${label}`}
-              className="flex h-6 w-6 cursor-help items-center justify-center rounded-pill border-0 bg-transparent p-0 text-muted transition-colors hover:text-ink focus-visible:text-ink"
+              className="flex h-5 w-5 cursor-help items-center justify-center rounded-pill border-0 bg-transparent p-0 text-muted transition-colors hover:text-ink focus-visible:text-ink"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4">
                 <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" />
