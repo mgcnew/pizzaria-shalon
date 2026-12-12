@@ -1216,10 +1216,6 @@ export function NovoPedido({
         : "Lançar pedido"}
   </button>
 
-  <p className="m-0 mt-2 text-[12px] text-muted">
-    O pedido entra na fila e ainda precisa ser aceito. Todos os valores são
-    recalculados no servidor no momento do lançamento.
-  </p>
   </>
   );
 
