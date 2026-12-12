@@ -1179,8 +1179,8 @@ export function NovoPedido({
   /*
    * FAIXA DO CLIENTE da tela inteira (D-2026-12-19-208), no alto do cardápio:
    * telefone com "+ Novo cliente" ao lado, nome e taxa; embaixo o endereço
-   * (entrega) e a forma de pagamento em botões. Achado o cliente pelo
-   * telefone, nome, endereço e taxa se preenchem como antes.
+   * (entrega). Achado o cliente pelo telefone, nome, endereço e taxa se
+   * preenchem como antes. Ocupa a largura toda da tela (D-2026-12-19-210).
    */
   const rotuloDaFaixa = "mb-[6px] block text-[14px] font-semibold text-ink";
   const faixaDoCliente = (
@@ -1299,48 +1299,38 @@ export function NovoPedido({
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-3 border-t border-border-shalon p-4">
-        <div id={CAMPOS.forma} tabIndex={-1} className="outline-none">
-          <span className={rotuloDaFaixa}>Como o cliente vai pagar</span>
-          {formas.length === 0 ? (
-            <p className="m-0 text-[14px] text-ink-2">Nenhuma forma de pagamento disponível para esta modalidade.</p>
-          ) : (
-            <div role="radiogroup" aria-label="Forma de pagamento" className="flex flex-wrap gap-2">
-              {formas.map((f) => {
-                const ativa = f.id === formaId;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={ativa}
-                    onClick={() => {
-                      setFormaId(f.id);
-                      setPrecisaTroco(false);
-                    }}
-                    className={[
-                      "motion-interactive min-h-touch cursor-pointer rounded-pill border px-4 text-[14px] font-semibold transition-colors",
-                      ativa ? "border-sel bg-sel text-sel-fg" : "border-border-shalon bg-surface text-ink hover:bg-elev",
-                    ].join(" ")}
-                  >
-                    {f.nome}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+    </section>
+  );
+  /*
+   * Pagamento na coluna do pedido (D-2026-12-19-210): uma lista de escolha,
+   * logo acima do total — é ali que se fecha o pedido com o cliente.
+   */
+  const pagamentoDoPedido =
+    formas.length === 0 ? (
+      <p className="m-0 text-[13.5px] text-ink-2">Nenhuma forma de pagamento disponível para esta modalidade.</p>
+    ) : (
+      <div className="flex flex-col gap-2">
+        <div id={CAMPOS.forma}>
+          <SelectMenu
+            label="Como o cliente vai pagar"
+            valor={formaId}
+            aoMudar={(valor) => {
+              setFormaId(valor);
+              setPrecisaTroco(false);
+            }}
+            placeholder={
+              reconhecido?.pagamento_habitual && !bloqueado
+                ? `Costuma pagar com ${reconhecido.pagamento_habitual.forma}`
+                : "Escolha a forma"
+            }
+            opcoes={formas.map((f) => ({ valor: f.id, texto: f.nome }))}
+          />
           <ErroDoCampo texto={erroDo(CAMPOS.forma)} />
         </div>
         {forma?.exige_bandeira ? <BandeirasAceitas bandeiras={forma.bandeiras} /> : null}
-        {reconhecido?.pagamento_habitual && !bloqueado && formaId === "" ? (
-          <p className="m-0 text-[12.5px] text-ink-2">
-            Costuma pagar com {reconhecido.pagamento_habitual.forma}
-            {reconhecido.pagamento_habitual.pede_troco ? ", e costuma pedir troco" : ""}.
-          </p>
-        ) : null}
         {forma?.permite_troco ? (
           <div className="flex flex-wrap items-end gap-3">
-            <label className="flex min-h-touch cursor-pointer items-center gap-2 text-[14.5px] text-ink">
+            <label className="flex min-h-touch cursor-pointer items-center gap-2 text-[14px] text-ink">
               <input
                 type="checkbox"
                 checked={precisaTroco}
@@ -1350,11 +1340,13 @@ export function NovoPedido({
               Precisa de troco
             </label>
             {precisaTroco ? (
-              <div className="w-[180px]">
+              <div className="min-w-[150px] flex-1">
                 <Input
                   id={CAMPOS.troco}
                   erro={erroDo(CAMPOS.troco)}
                   label="Troco para quanto?"
+                  labelOculto
+                  placeholder="Troco para R$…"
                   value={trocoPara}
                   onChange={(e) => setTrocoPara(e.target.value)}
                   inputMode="decimal"
@@ -1364,8 +1356,7 @@ export function NovoPedido({
           </div>
         ) : null}
       </div>
-    </section>
-  );
+    );
   const observacaoNoPedido =
     observacaoAberta || observacao !== "" ? (
       <Textarea
@@ -1528,9 +1519,15 @@ export function NovoPedido({
           </div>
         </header>
 
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
-          <section aria-label="Cliente e cardápio" className="scrollbar-subtle flex min-h-0 flex-col gap-4 overflow-y-auto px-3 pb-[92px] pt-4 sm:px-5 lg:pb-6">
-            {faixaDoCliente}
+        {/* No computador: a faixa do cliente na largura toda e, abaixo, cardápio
+            e pedido lado a lado, cada um com a sua rolagem. No celular rola
+            tudo junto, e o pedido abre por cima (D-2026-12-19-210). */}
+        <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto lg:flex lg:flex-col lg:overflow-hidden">
+        <div className="px-3 pt-4 sm:px-5 lg:max-h-[48vh] lg:shrink-0 lg:overflow-y-auto lg:pb-4">
+          {faixaDoCliente}
+        </div>
+        <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px] lg:border-t lg:border-border-shalon">
+          <section aria-label="Cardápio" className="scrollbar-subtle flex flex-col gap-4 px-3 pb-[92px] pt-4 sm:px-5 lg:min-h-0 lg:overflow-y-auto lg:pb-6">
             {atalhosDoCliente}
             <EscolherProduto
               aoAdicionar={(item) => setItens((lista) => [...lista, item])}
@@ -1568,24 +1565,21 @@ export function NovoPedido({
                       ← Cardápio
                     </button>
                   </div>
-                  <div className="rounded-16 border border-border-shalon bg-surface p-4">
-                    {itens.length === 0 ? (
-                      <>
-                        <p className="m-0 text-[13.5px] text-ink-2">Toque nos produtos para adicionar.</p>
-                        <ErroDoCampo texto={erroDo(CAMPOS.busca)} />
-                      </>
-                    ) : (
-                      listaDeItens
-                    )}
-                  </div>
+                  {itens.length > 0 ? (
+                    <div className="rounded-16 border border-border-shalon bg-surface px-4 pt-2">{listaDeItens}</div>
+                  ) : (
+                    <ErroDoCampo texto={erroDo(CAMPOS.busca)} />
+                  )}
                   {observacaoNoPedido}
                 </div>
-                <div className="shrink-0 border-t border-border-shalon bg-surface px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 sm:px-4">
-                  {conteudoDoLancamento}
+                <div className="flex shrink-0 flex-col gap-3 border-t border-border-shalon bg-surface px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 sm:px-4">
+                  {pagamentoDoPedido}
+                  <div>{conteudoDoLancamento}</div>
                 </div>
               </>
             ) : null}
           </aside>
+        </div>
         </div>
 
         {/* Celular: o pedido fica a um toque, com o total já calculado. */}

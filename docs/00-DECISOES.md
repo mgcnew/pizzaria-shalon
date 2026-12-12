@@ -5966,3 +5966,15 @@ piscar no tamanho errado.
 **Onde foi formalizada:** `pedidos/_ui/EscolherProduto.tsx`,
 `src/application/publico/acoes.ts` e `consultas.ts`, `NucleoConfigurador.tsx`
 (`meioInicial`).
+
+## D-2026-12-19-210 — Novo pedido: faixa do cliente na largura toda e pagamento no pedido
+
+**Pedido (Marcelo, 19/12/2026),** ajuste da D-208. No computador, a faixa do cliente
+(telefone, + Novo cliente, nome, taxa e endereço) ocupa a largura toda da tela, e o
+cardápio e o pedido começam abaixo dela, lado a lado. Sai o "Toque nos produtos para
+adicionar". A forma de pagamento sai da faixa e vira uma lista de escolha ("Como o
+cliente vai pagar") no rodapé do pedido, com bandeiras e troco, logo acima do total e do
+Lançar; o pagamento habitual do cliente aparece como texto da lista vazia. No celular
+tudo rola junto e o pedido abre por cima, como antes.
+
+**Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`.
