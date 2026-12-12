@@ -5807,3 +5807,15 @@ O item de menu e a tela "PDV" passam a se chamar **Caixa**; o endereço continua
 
 **Onde foi formalizada:** `pedidos/page.tsx`, `AtalhosDePedidos.tsx`, `src/ui/navegacao.ts` e
 `pdv/page.tsx`.
+
+---
+
+## D-2026-12-19-201 — Tema ao lado do perfil e menu do perfil fora da barra
+
+**Pedido (Marcelo, 19/12/2026).** A linha "Tema" sai da barra lateral: um botão de lua/sol
+fica ao lado do cartão do perfil e troca para o outro tema. O menu do perfil (Alterar perfil,
+Configurações, Sair) passa a abrir ao lado da barra lateral, e não mais dentro dela, onde
+ficava cortado. No celular, o tema segue na folha "Mais".
+
+**Onde foi formalizada:** `AlternarTema` em `SeletorDeTema.tsx`, `MenuUsuarioAdmin.tsx` e
+`src/app/(admin)/layout.tsx`.

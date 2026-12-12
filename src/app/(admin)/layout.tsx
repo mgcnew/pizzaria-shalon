@@ -7,7 +7,7 @@ import { BarraInferiorAdmin } from "@/ui/components/BarraInferiorAdmin";
 import { BarreiraDePermissao } from "@/ui/components/BarreiraDePermissao";
 import { MenuLateralAdmin } from "@/ui/components/MenuLateralAdmin";
 import { MenuUsuarioAdmin } from "@/ui/components/MenuUsuarioAdmin";
-import { SeletorDeTema } from "@/ui/components/SeletorDeTema";
+import { AlternarTema, SeletorDeTema } from "@/ui/components/SeletorDeTema";
 import { NotasRapidas } from "@/ui/notas/NotasRapidas";
 import { RegistrarPwaAdmin } from "@/ui/components/RegistrarPwaAdmin";
 import { BotaoNotificacoes, ProvedorDeNotificacoes } from "@/ui/notificacoes/CentralDeNotificacoes";
@@ -88,11 +88,12 @@ export default async function LayoutAdmin({
         <div className="flex shrink-0 flex-col gap-1 border-t border-admin-nav-border px-3 pb-3 pt-2">
           <NotasRapidas lateral />
           {veNotificacoes ? <BotaoNotificacoes /> : null}
-          <div className="flex min-h-touch items-center justify-between gap-2 px-2.5">
-            <span className="text-[12.5px] font-semibold text-admin-nav-muted">Tema</span>
-            <SeletorDeTema atual={temaAtual} />
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <MenuUsuarioAdmin nome={sessao.nome} papeis={sessao.papeis} acaoSair={sair} lateral />
+            </div>
+            <AlternarTema atual={temaAtual} />
           </div>
-          <MenuUsuarioAdmin nome={sessao.nome} papeis={sessao.papeis} acaoSair={sair} lateral />
         </div>
       </aside>
 

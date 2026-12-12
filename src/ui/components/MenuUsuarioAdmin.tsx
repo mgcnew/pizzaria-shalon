@@ -82,7 +82,7 @@ export function MenuUsuarioAdmin({
       {aberto ? (
         <div
           id="menu-usuario-admin"
-          className={`motion-popover-in absolute z-60 ${lateral ? "bottom-[calc(100%+8px)] left-0 w-full min-w-[230px]" : "right-0 top-[calc(100%+8px)] w-[min(290px,calc(100vw-32px))]"} overflow-hidden rounded-16 border border-border-shalon bg-surface p-2 shadow-[0_18px_50px_rgb(30_24_20/0.2)]`}
+          className={`motion-popover-in z-60 ${lateral ? "fixed bottom-5 left-[calc(var(--shalon-sidebar-w)+12px)] w-[280px]" : "absolute right-0 top-[calc(100%+8px)] w-[min(290px,calc(100vw-32px))]"} overflow-hidden rounded-16 border border-border-shalon bg-surface p-2 shadow-[0_18px_50px_rgb(30_24_20/0.2)]`}
         >
           <div className="border-b border-border-shalon px-2.5 pb-2.5 pt-1">
             <p className="m-0 truncate text-[14px] font-bold text-ink">{nome}</p>

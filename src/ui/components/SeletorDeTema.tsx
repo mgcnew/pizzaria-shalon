@@ -65,3 +65,34 @@ export function SeletorDeTema({ atual }: { atual: Tema }) {
     </div>
   );
 }
+
+/**
+ * Um botão só, que troca para o outro tema (D-2026-12-19-201). Fica ao lado do
+ * perfil, no rodapé da barra lateral, no lugar da linha "Tema".
+ */
+export function AlternarTema({ atual }: { atual: Tema }) {
+  const proximo: Tema = atual === "escuro" ? "claro" : "escuro";
+  const rotulo = proximo === "escuro" ? "Usar modo escuro" : "Usar modo claro";
+  return (
+    <form action={definirTema} className="shrink-0">
+      <input type="hidden" name="tema" value={proximo} />
+      <button
+        type="submit"
+        aria-label={rotulo}
+        title={rotulo}
+        className="flex h-[52px] w-11 cursor-pointer items-center justify-center rounded-12 border border-admin-nav-border bg-surface text-ink-2 transition-colors hover:border-brand-orange hover:text-ink"
+      >
+        {proximo === "escuro" ? (
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+          </svg>
+        ) : (
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" />
+          </svg>
+        )}
+      </button>
+    </form>
+  );
+}
