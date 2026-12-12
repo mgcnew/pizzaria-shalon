@@ -115,15 +115,26 @@ const CHAVE_DO_ULTIMO_CANAL = "shalon:novo-pedido:ultimo-canal";
 export function NovoPedido({
   formasPorModalidade,
   emModal = false,
+  telaCheia = false,
   etapaAtual,
   aoMudarEtapa,
 }: {
   formasPorModalidade: Record<Modalidade, FormaDePagamento[]>;
   emModal?: boolean;
+  /**
+   * Tela inteira (D-2026-12-12-198): cardápio à esquerda e o pedido à
+   * direita, sem passos. O detalhe do item abre no lugar do pedido.
+   */
+  telaCheia?: boolean;
   etapaAtual?: EtapaNovoPedido;
   aoMudarEtapa?: (etapa: EtapaNovoPedido) => void;
 }) {
   const router = useRouter();
+  // Tela inteira: onde o detalhe do item abre, se está aberto, e (no
+  // celular) se o pedido está à vista no lugar do cardápio.
+  const [destinoDoDetalhe, setDestinoDoDetalhe] = useState<HTMLDivElement | null>(null);
+  const [detalheAberto, setDetalheAberto] = useState(false);
+  const [pedidoNoCelular, setPedidoNoCelular] = useState(false);
   const [etapaInterna, setEtapaInterna] = useState<EtapaNovoPedido>("cliente");
   const etapa = etapaAtual ?? etapaInterna;
   const mudarEtapa = aoMudarEtapa ?? setEtapaInterna;
@@ -772,6 +783,630 @@ export function NovoPedido({
   const classeDaEtapa = (alvo: EtapaNovoPedido) =>
     emModal && etapa !== alvo ? "hidden" : emModal ? "motion-tab-in" : "";
 
+  // Blocos do formulário: os mesmos campos servem ao modal, à página e à
+  // tela inteira (D-2026-12-12-198), só arrumados de outro jeito.
+  const campoOrigem = (
+  <>
+  <SelectMenu
+    label="De onde veio este pedido"
+    valor={origem}
+    aoMudar={(valor) => setOrigem(valor as OrigemManual)}
+    hint="Fica registrado no pedido e serve para comparar canais depois."
+    opcoes={ORIGENS_MANUAIS.map((o) => ({ valor: o.valor, texto: o.rotulo }))}
+  />
+
+  {origem === "ifood" ? (
+    <p className="m-0 rounded-10 bg-tw px-3 py-2 text-[12.5px] font-semibold text-twf">
+      Transcrição manual. Não há integração com o iFood, e nenhum status é
+      sincronizado com eles.
+    </p>
+  ) : null}
+    </>
+  );
+  const botoesModalidade = (
+  <div className="flex gap-2">
+    {(["delivery", "pickup"] as const).map((m) => (
+      <button
+        key={m}
+        type="button"
+        onClick={() => {
+          setModalidade(m);
+          setFormaId("");
+        }}
+        aria-pressed={modalidade === m}
+        className={[
+          "motion-interactive min-h-touch-cta flex-1 cursor-pointer rounded-12 border-[1.5px] px-3 text-[15px] font-semibold transition-colors",
+          modalidade === m
+            ? "border-brand-red bg-cta text-cta-fg"
+            : "border-border-shalon bg-surface text-ink",
+        ].join(" ")}
+      >
+        {m === "delivery" ? "Entrega" : "Retirada"}
+      </button>
+    ))}
+  </div>
+  );
+  const blocoCliente = (
+  <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
+    <legend className="px-1 text-[15px] font-bold text-ink">Cliente</legend>
+    {/* WhatsApp primeiro: o cliente já cadastrado é reconhecido por ele e
+        traz nome, endereço e pagamento habitual — o nome só é digitado
+        quando o cliente é novo. */}
+    <Input
+      id={CAMPOS.whatsapp}
+      erro={erroDo(CAMPOS.whatsapp)}
+      label={telefoneOpcional ? "WhatsApp (opcional)" : "WhatsApp"}
+      value={whatsapp}
+      onChange={(e) => mudarWhatsapp(e.target.value)}
+      inputMode="tel"
+      maxLength={24}
+      placeholder="(00) 00000-0000"
+      hint={
+        telefoneOpcional && whatsappDigitos.length === 0
+          ? modalidade === "delivery"
+            ? "Dá para lançar a entrega sem o WhatsApp. Sem ele, o pedido não entra no histórico do cliente, não pode ir para o fiado, o endereço não fica salvo e a equipe não consegue chamar o cliente pelo sistema."
+            : "Dá para lançar só com o nome. Sem o WhatsApp, o pedido não entra no histórico do cliente e não pode ir para o fiado."
+          : "Identificador operacional do cliente. Cliente já cadastrado é reconhecido por ele."
+      }
+    />
+    {consultando ? (
+      <p className="m-0 text-[12.5px] text-muted" role="status">
+        Procurando cliente…
+      </p>
+    ) : reconhecido !== null ? (
+      <ResumoDoCliente dados={reconhecido} />
+    ) : null}
+    <Input
+      id={CAMPOS.nome}
+      erro={erroDo(CAMPOS.nome)}
+      label="Nome"
+      value={nome}
+      onChange={(e) => setNome(e.target.value)}
+      maxLength={120}
+    />
+  </fieldset>
+  );
+  const blocoEndereco = modalidade === "delivery" ? (
+    <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
+      <legend className="px-1 text-[15px] font-bold text-ink">Endereço de entrega</legend>
+      {reconhecido !== null && !bloqueado && reconhecido.enderecos.length > 0 ? (
+        <EnderecosSalvos
+          enderecos={reconhecido.enderecos}
+          selecionado={enderecoSalvoId}
+          aoEscolher={aplicarEndereco}
+        />
+      ) : null}
+      <Input
+        label="CEP (opcional)"
+        value={cep}
+        onChange={(e) => {
+          setCep(e.target.value);
+          void preencherPeloCep(e.target.value);
+        }}
+        inputMode="numeric"
+        maxLength={12}
+        hint={
+          buscandoCep
+            ? "Buscando o endereço…"
+            : (avisoCep ?? "Se souber, comece por aqui: a gente completa rua, bairro e cidade.")
+        }
+      />
+      {taxaCombinada ? (
+        <p className="m-0 rounded-12 border border-tib bg-ti px-3 py-2 text-[13px] text-tif">
+          <span className="font-semibold">
+            Taxa combinada para este endereço: {formatBRL(taxaCombinada.valor)}
+          </span>
+          {taxaCombinada.motivo ? ` · ${taxaCombinada.motivo}` : ""}. Já vem aplicada; dá para
+          trocar abaixo.
+        </p>
+      ) : null}
+      {/* Rota não localizada: a taxa à mão fica aqui, entre o CEP e o
+          endereço — onde a atendente está olhando (D-2026-10-16-141). */}
+      {rotaFalhou && contexto?.podeInformarTaxa ? (
+        <div className="rounded-12 border border-twb bg-tw p-3">
+          <p className="m-0 text-[13.5px] font-semibold text-twf">
+            Não localizamos esse endereço no mapa.
+          </p>
+          <p className="m-0 mt-1 text-[12.5px] text-twf">
+            Confira os dados abaixo ou informe a taxa combinada com o cliente. Ela fica
+            registrada como taxa informada à mão.
+          </p>
+          <div className="mt-2 max-w-[220px]">
+            <Input
+              label="Taxa de entrega (R$)"
+              value={taxaManual}
+              onChange={(e) => setTaxaManual(e.target.value)}
+              inputMode="decimal"
+              placeholder="Ex.: 8,00"
+              maxLength={8}
+            />
+          </div>
+        </div>
+      ) : null}
+      {/* Em grade de 12 colunas: no celular as linhas de sempre (rua e
+          número, bairro, cidade e UF…); no modal do desktop, três linhas
+          em vez de cinco. */}
+      <div className="grid grid-cols-12 gap-x-3 gap-y-3">
+        <div className="col-span-9">
+          <Input id={CAMPOS.rua} erro={erroDo(CAMPOS.rua)} label="Rua" value={logradouro} onChange={(e) => setLogradouro(e.target.value)} maxLength={160} />
+        </div>
+        <div className="col-span-3">
+          <Input id={CAMPOS.numero} erro={erroDo(CAMPOS.numero)} label="Número" value={numero} onChange={(e) => setNumero(e.target.value)} maxLength={20} />
+        </div>
+        <div className={`col-span-12 ${emModal ? "lg:col-span-5" : ""}`}>
+          <Input id={CAMPOS.bairro} erro={erroDo(CAMPOS.bairro)} label="Bairro" value={bairro} onChange={(e) => setBairro(e.target.value)} maxLength={80} />
+        </div>
+        <div className={`col-span-9 ${emModal ? "lg:col-span-5" : ""}`}>
+          <Input id={CAMPOS.cidade} erro={erroDo(CAMPOS.cidade)} label="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} />
+        </div>
+        <div className={`col-span-3 ${emModal ? "lg:col-span-2" : ""}`}>
+          <Input
+            id={CAMPOS.uf}
+            erro={erroDo(CAMPOS.uf)}
+            label="UF"
+            value={uf}
+            onChange={(e) => setUf(e.target.value.toUpperCase().slice(0, 2))}
+            maxLength={2}
+          />
+        </div>
+        <div className={`col-span-12 ${emModal ? "lg:col-span-6" : ""}`}>
+          <Input
+            label="Complemento"
+            value={complemento}
+            onChange={(e) => setComplemento(e.target.value)}
+            maxLength={80}
+            hint="Não entra no cálculo da distância."
+          />
+        </div>
+        <div className={`col-span-12 ${emModal ? "lg:col-span-6" : ""}`}>
+          <Input
+            label="Ponto de referência"
+            value={referencia}
+            onChange={(e) => setReferencia(e.target.value)}
+            maxLength={160}
+            hint="Não entra no cálculo da distância."
+          />
+        </div>
+      </div>
+      {/* Prévia da taxa, logo abaixo do endereço. */}
+      {cotando ? (
+        <p role="status" className="m-0 rounded-12 bg-elev px-3 py-2.5 text-[13.5px] text-ink-2">
+          Calculando a taxa de entrega…
+        </p>
+      ) : cotacao?.ok ? (
+        <div role="status" className="rounded-12 border border-tgb bg-tg px-3 py-2.5">
+          <p className="m-0 flex items-baseline justify-between gap-3 text-[14.5px] font-bold text-tgf">
+            <span>Taxa de entrega</span>
+            <span className="tabular-nums">{formatBRL(cotacao.taxa)}</span>
+          </p>
+          <p className="m-0 mt-0.5 text-[12.5px] text-tgf">
+            {cotacao.distancia_km.toFixed(1).replace(".", ",")} km de rota
+            {cotacao.exige_aprovacao ? " · acima do raio automático: vai pedir aprovação da entrega" : ""}
+          </p>
+          {contexto?.podeInformarTaxa ? (
+            trocandoTaxa ? (
+              <div className="mt-2.5 flex flex-col gap-2 border-t border-tgb pt-2.5">
+                <div className="grid gap-2 sm:grid-cols-[160px_1fr]">
+                  <Input
+                    id={CAMPOS.novaTaxa}
+                    erro={erroDo(CAMPOS.novaTaxa)}
+                    label="Nova taxa (R$)"
+                    value={taxaTrocada}
+                    onChange={(e) => setTaxaTrocada(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="Ex.: 4,00"
+                    maxLength={8}
+                  />
+                  <div id={CAMPOS.motivoDaTroca}>
+                    <SelectMenu
+                      label="Motivo da troca"
+                      valor={motivoDaTroca}
+                      aoMudar={setMotivoDaTroca}
+                      placeholder="Escolha o motivo"
+                      opcoes={MOTIVOS_DE_TROCA_DA_TAXA.map((m) => ({ valor: m, texto: m }))}
+                    />
+                    <ErroDoCampo texto={erroDo(CAMPOS.motivoDaTroca)} />
+                  </div>
+                </div>
+                {motivoDaTroca === "Outro" ? (
+                  <Input
+                    id={CAMPOS.motivoOutro}
+                    erro={erroDo(CAMPOS.motivoOutro)}
+                    label="Descreva o motivo"
+                    value={motivoOutro}
+                    onChange={(e) => setMotivoOutro(e.target.value)}
+                    maxLength={160}
+                  />
+                ) : null}
+                <p className="m-0 text-[12px] text-tgf">
+                  Fica registrado no pedido, com a taxa calculada ({formatBRL(cotacao.taxa)}) e o motivo.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrocandoTaxa(false);
+                    setTaxaTrocada("");
+                    setMotivoDaTroca("");
+                    setMotivoOutro("");
+                  }}
+                  className="min-h-touch cursor-pointer self-start border-0 bg-transparent p-0 text-[13px] font-semibold text-tgf underline underline-offset-2"
+                >
+                  Manter a taxa calculada
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTrocandoTaxa(true)}
+                className="mt-1.5 min-h-touch cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-tgf underline underline-offset-2"
+              >
+                Trocar a taxa
+              </button>
+            )
+          ) : null}
+        </div>
+      ) : cotacao && !cotacao.ok ? (
+        <p role="alert" className="m-0 rounded-12 bg-td px-3 py-2.5 text-[13px] font-semibold text-tdf">
+          {cotacao.erro}
+          {cotacao.motivo === "fora_de_area" && typeof cotacao.distancia_km === "number"
+            ? ` Distância calculada: ${cotacao.distancia_km.toFixed(1).replace(".", ",")} km${
+                typeof cotacao.distancia_maxima_km === "number"
+                  ? ` (atendemos até ${cotacao.distancia_maxima_km.toString().replace(".", ",")} km)`
+                  : ""
+              }.`
+            : ""}
+          {cotacao.motivo !== "fora_de_area" && contexto?.podeInformarTaxa
+            ? taxaCombinada
+              ? " Usando a taxa combinada deste endereço."
+              : " Informe a taxa no campo logo abaixo do CEP."
+            : ""}
+        </p>
+      ) : (
+        <p className="m-0 text-[12.5px] text-muted">
+          Com rua, número, bairro e cidade preenchidos, a taxa aparece aqui.
+        </p>
+      )}
+    </fieldset>
+  ) : null;
+  const blocoPagamento = (
+  <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("pagamento")}`}>
+    <legend className="px-1 text-[15px] font-bold text-ink">Pagamento esperado</legend>
+    {formas.length === 0 ? (
+      <p className="m-0 text-[14px] text-ink-2">
+        Nenhuma forma de pagamento disponível para esta modalidade.
+      </p>
+    ) : (
+      <>
+        <div id={CAMPOS.forma}>
+          <SelectMenu
+            label="Forma"
+            valor={formaId}
+            aoMudar={(valor) => {
+              setFormaId(valor);
+              setPrecisaTroco(false);
+            }}
+            opcoes={[
+              { valor: "", texto: "Escolha…" },
+              ...formas.map((f) => ({ valor: f.id, texto: f.nome })),
+            ]}
+          />
+          <ErroDoCampo texto={erroDo(CAMPOS.forma)} />
+        </div>
+
+        {forma?.exige_bandeira ? <BandeirasAceitas bandeiras={forma.bandeiras} /> : null}
+
+        {reconhecido?.pagamento_habitual && !bloqueado ? (
+          <p className="m-0 text-[12.5px] text-ink-2">
+            Costuma pagar com {reconhecido.pagamento_habitual.forma}
+            {reconhecido.pagamento_habitual.pede_troco ? ", e costuma pedir troco" : ""}.
+            Confirme com o cliente.
+          </p>
+        ) : null}
+
+        {forma?.permite_troco ? (
+          <div>
+            <label className="flex min-h-touch cursor-pointer items-center gap-2 text-[14.5px] text-ink">
+              <input
+                type="checkbox"
+                checked={precisaTroco}
+                onChange={(e) => setPrecisaTroco(e.target.checked)}
+                className="size-[18px]"
+              />
+              Precisa de troco
+            </label>
+            {precisaTroco ? (
+              <Input
+                id={CAMPOS.troco}
+                erro={erroDo(CAMPOS.troco)}
+                label="Troco para quanto?"
+                value={trocoPara}
+                onChange={(e) => setTrocoPara(e.target.value)}
+                inputMode="decimal"
+              />
+            ) : null}
+          </div>
+        ) : null}
+
+        <p className="m-0 text-[12px] text-muted">
+          Isto é o pagamento ESPERADO. O recebido de fato é registrado no caixa.
+        </p>
+      </>
+    )}
+  </fieldset>
+  );
+  const blocoObservacao = (
+  <fieldset className={`m-0 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("pagamento")}`}>
+    <legend className="px-1 text-[15px] font-bold text-ink">Observação</legend>
+    <Textarea
+      label="Observação do pedido"
+      value={observacao}
+      onChange={(e) => setObservacao(e.target.value)}
+      maxLength={500}
+      rows={2}
+    />
+  </fieldset>
+  );
+  const listaDeItens = itens.length === 0 ? (
+    <>
+      <p className="m-0 mb-3 text-[13.5px] text-ink-2">
+        Nenhum item ainda. Procure o produto abaixo e configure como o cliente pediu.
+      </p>
+      <ErroDoCampo texto={erroDo(CAMPOS.busca)} />
+    </>
+  ) : (
+    <ul className="m-0 mb-3 list-none p-0">
+      {itens.map((i) => (
+        <li
+          key={i.linha}
+          className="border-b border-border-shalon py-2 last:border-0"
+        >
+          <div className="flex justify-between gap-3">
+            <span className="text-[14.5px] font-semibold text-ink">
+              {i.quantidade}× {i.nome}
+            </span>
+            <span className="whitespace-nowrap tabular-nums text-[14.5px] text-ink">
+              {formatBRL(i.total)}
+            </span>
+          </div>
+          {i.rotulos.map((r) => (
+            <p key={r} className="m-0 text-[12.5px] text-ink-2">
+              {r}
+            </p>
+          ))}
+          {i.observacao ? (
+            <p className="m-0 text-[12.5px] italic text-twf">“{i.observacao}”</p>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setItens((lista) => lista.filter((x) => x.linha !== i.linha))}
+            className="mt-1 min-h-touch cursor-pointer border-0 bg-transparent p-0 text-[12.5px] font-semibold text-danger"
+          >
+            Remover
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  const atalhosDoCliente = reconhecido !== null ? (
+    <AtalhosDoCliente
+      key={reconhecido.cliente.id}
+      dados={reconhecido}
+      aoAdicionar={(novos) => setItens((lista) => [...lista, ...novos])}
+    />
+  ) : null;
+  const conteudoDoLancamento = (
+  <>
+  <div className="flex justify-between text-[14.5px] text-ink-2">
+    <span>Subtotal dos itens</span>
+    <span className="tabular-nums">{formatBRL(subtotal)}</span>
+  </div>
+  <div className="flex justify-between text-[14.5px] text-ink-2">
+    <span>Taxa de entrega</span>
+    <span className="text-[13px]">{textoDaTaxa}</span>
+  </div>
+
+  {erro !== null ? (
+    <p
+      role="alert"
+      className="m-0 mt-3 rounded-10 bg-td px-3 py-2 text-[13px] font-semibold text-tdf"
+    >
+      {erro}
+    </p>
+  ) : null}
+
+  {modalidade === "delivery" && rotaFalhou && !contexto?.podeInformarTaxa ? (
+    <p className="m-0 mt-3 rounded-10 bg-tw px-3 py-2 text-[12.5px] font-semibold text-twf">
+      Não deu para calcular a entrega até esse endereço. Confira o endereço, ou peça a
+      quem tem permissão de alterar a taxa para lançar este pedido.
+    </p>
+  ) : null}
+
+  {/* O QUE FALTA, antes de clicar em tom neutro; depois da tentativa,
+      em destaque e com o que fazer. O botão continua clicável: o
+      clique é o que leva até o campo (D-2026-11-19-191). */}
+  {!enviando && pendencias.length > 0 ? (
+    mostrarFaltas ? (
+      <div role="alert" className="mt-3 rounded-10 bg-td px-3 py-2 text-[13px] text-tdf">
+        <p className="m-0 font-semibold">Para lançar, falta:</p>
+        <ul className="m-0 mt-1 list-disc pl-5">
+          {pendencias.map((p) => (
+            <li key={p.campo}>{p.texto}</li>
+          ))}
+        </ul>
+      </div>
+    ) : (
+      <p className="m-0 mt-3 text-[12.5px] text-ink-2" role="status">
+        Falta preencher: {pendencias.map((p) => p.curto).join(", ")}.
+      </p>
+    )
+  ) : null}
+
+  {/* Opcional que faltou: só avisa, não segura o pedido. */}
+  {telefoneOpcional && whatsappDigitos.length === 0 ? (
+    <p className="m-0 mt-3 rounded-10 bg-tw px-3 py-2 text-[12.5px] text-twf">
+      Sem WhatsApp: o pedido não entra no histórico do cliente e não pode ir para o fiado.
+    </p>
+  ) : null}
+
+  <button
+    type="button"
+    disabled={enviando}
+    onClick={tentarLancar}
+    aria-keyshortcuts="Control+Enter"
+    className="motion-interactive mt-3 flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-13 border-0 bg-cta text-[16px] font-semibold text-cta-fg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-tn disabled:text-muted disabled:opacity-100"
+  >
+    {enviando
+      ? "Lançando…"
+      : taxaInformada !== null
+        ? `Lançar com taxa de ${formatBRL(taxaInformada)}`
+        : "Lançar pedido"}
+  </button>
+
+  <p className="m-0 mt-2 text-[12px] text-muted">
+    O pedido entra na fila e ainda precisa ser aceito. Todos os valores são
+    recalculados no servidor no momento do lançamento.
+  </p>
+  </>
+  );
+
+  /** Teclado da tela inteira: Ctrl+Enter lança e "/" vai para a busca. */
+  function aoTeclarNaTela(evento: React.KeyboardEvent<HTMLDivElement>) {
+    if (evento.nativeEvent.isComposing) return;
+    const alvo = evento.target as HTMLElement;
+    if (evento.key === "Enter" && (evento.ctrlKey || evento.metaKey)) {
+      evento.preventDefault();
+      tentarLancar();
+      return;
+    }
+    const emCampoDeTexto =
+      alvo instanceof HTMLInputElement || alvo instanceof HTMLTextAreaElement || alvo instanceof HTMLSelectElement;
+    if (evento.key === "/" && !emCampoDeTexto) {
+      evento.preventDefault();
+      document.getElementById("busca-produto")?.focus();
+    }
+  }
+
+  if (telaCheia) {
+    const colunaAberta = detalheAberto || pedidoNoCelular;
+    return (
+      <div className="fixed inset-0 z-[75] flex flex-col bg-bg" onKeyDown={aoTeclarNaTela}>
+        <header className="flex min-h-[64px] shrink-0 items-center gap-2 border-b border-border-shalon bg-surface px-2 sm:gap-3 sm:px-5">
+          <Link
+            href="/admin/pedidos"
+            aria-label="Voltar para a fila de pedidos"
+            className="flex min-h-touch min-w-touch items-center justify-center rounded-11 text-ink no-underline hover:bg-elev"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+              <path d="m15 6-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Link>
+          <h1 className="m-0 min-w-0 flex-1 truncate font-display text-[19px] font-extrabold text-ink sm:text-[22px]">
+            Novo pedido
+          </h1>
+          <div role="group" aria-label="Como o cliente recebe" className="flex shrink-0 rounded-12 border border-border-shalon bg-elev p-1">
+            {(["pickup", "delivery"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={modalidade === m}
+                title={m === "pickup" ? "O cliente retira no balcão" : "Entrega no endereço do cliente"}
+                onClick={() => {
+                  setModalidade(m);
+                  setFormaId("");
+                }}
+                className={[
+                  "min-h-[40px] cursor-pointer rounded-10 border-0 px-3 text-[14px] font-semibold transition-colors sm:px-4",
+                  modalidade === m ? "bg-surface text-ink shadow-sm" : "bg-transparent text-ink-2 hover:text-ink",
+                ].join(" ")}
+              >
+                {m === "pickup" ? "Balcão" : "Delivery"}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
+          <section aria-label="Cardápio" className="scrollbar-subtle min-h-0 overflow-y-auto px-3 pb-[92px] pt-4 sm:px-5 lg:pb-6">
+            {atalhosDoCliente ? <div className="mb-3">{atalhosDoCliente}</div> : null}
+            <EscolherProduto
+              aoAdicionar={(item) => setItens((lista) => [...lista, item])}
+              destinoDoDetalhe={destinoDoDetalhe}
+              aoMudarDetalhe={setDetalheAberto}
+            />
+          </section>
+
+          {/* O PEDIDO, ou o detalhe do item que está sendo montado. No celular
+              abre por cima do cardápio. */}
+          <aside
+            aria-label={detalheAberto ? "Montar item" : "Pedido"}
+            className={[
+              "min-h-0 flex-col border-l border-border-shalon bg-bg lg:static lg:flex",
+              colunaAberta ? "fixed inset-x-0 bottom-0 top-[64px] z-10 flex" : "hidden",
+            ].join(" ")}
+          >
+            <div
+              ref={setDestinoDoDetalhe}
+              className={detalheAberto ? "scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-3 sm:p-4" : "hidden"}
+            />
+            {!detalheAberto ? (
+              <>
+                <div className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="m-0 text-[17px] font-bold text-ink">
+                      Pedido <span className="font-semibold text-muted">· {itens.length} {itens.length === 1 ? "item" : "itens"}</span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setPedidoNoCelular(false)}
+                      className="min-h-touch cursor-pointer rounded-11 border-[1.5px] border-border-shalon bg-surface px-3 text-[13px] font-semibold text-ink lg:hidden"
+                    >
+                      ← Cardápio
+                    </button>
+                  </div>
+                  <div className="rounded-16 border border-border-shalon bg-surface p-4">
+                    {itens.length === 0 ? (
+                      <>
+                        <p className="m-0 text-[13.5px] text-ink-2">Toque nos produtos para adicionar.</p>
+                        <ErroDoCampo texto={erroDo(CAMPOS.busca)} />
+                      </>
+                    ) : (
+                      listaDeItens
+                    )}
+                  </div>
+                  <fieldset className="m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4">
+                    <legend className="px-1 text-[15px] font-bold text-ink">Canal</legend>
+                    {campoOrigem}
+                  </fieldset>
+                  {blocoCliente}
+                  {blocoEndereco}
+                  {blocoPagamento}
+                  {blocoObservacao}
+                </div>
+                <div className="shrink-0 border-t border-border-shalon bg-surface px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 sm:px-4">
+                  {conteudoDoLancamento}
+                </div>
+              </>
+            ) : null}
+          </aside>
+        </div>
+
+        {/* Celular: o pedido fica a um toque, com o total já calculado. */}
+        {!colunaAberta ? (
+          <div className="fixed inset-x-0 bottom-0 z-[5] border-t border-border-shalon bg-surface px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setPedidoNoCelular(true)}
+              className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-13 border-0 bg-cta px-4 text-[15px] font-semibold text-cta-fg"
+            >
+              <span>Ver pedido · {itens.length} {itens.length === 1 ? "item" : "itens"}</span>
+              <span className="tabular-nums">{formatBRL(subtotal + (taxaDaTela ?? 0))}</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     // No modal do desktop o formulário ganha, à direita, o resumo do pedido
     // sempre à vista; fora do modal (página e celular) nada muda.
@@ -860,493 +1495,26 @@ export function NovoPedido({
         <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
           <legend className="px-1 text-[15px] font-bold text-ink">Canal e modalidade</legend>
 
-          <SelectMenu
-            label="De onde veio este pedido"
-            valor={origem}
-            aoMudar={(valor) => setOrigem(valor as OrigemManual)}
-            hint="Fica registrado no pedido e serve para comparar canais depois."
-            opcoes={ORIGENS_MANUAIS.map((o) => ({ valor: o.valor, texto: o.rotulo }))}
-          />
+{campoOrigem}
+{botoesModalidade}        </fieldset>
 
-          {origem === "ifood" ? (
-            <p className="m-0 rounded-10 bg-tw px-3 py-2 text-[12.5px] font-semibold text-twf">
-              Transcrição manual. Não há integração com o iFood, e nenhum status é
-              sincronizado com eles.
-            </p>
-          ) : null}
+{blocoCliente}        </div>
 
-          <div className="flex gap-2">
-            {(["delivery", "pickup"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setModalidade(m);
-                  setFormaId("");
-                }}
-                aria-pressed={modalidade === m}
-                className={[
-                  "motion-interactive min-h-touch-cta flex-1 cursor-pointer rounded-12 border-[1.5px] px-3 text-[15px] font-semibold transition-colors",
-                  modalidade === m
-                    ? "border-brand-red bg-cta text-cta-fg"
-                    : "border-border-shalon bg-surface text-ink",
-                ].join(" ")}
-              >
-                {m === "delivery" ? "Entrega" : "Retirada"}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
-          <legend className="px-1 text-[15px] font-bold text-ink">Cliente</legend>
-          {/* WhatsApp primeiro: o cliente já cadastrado é reconhecido por ele e
-              traz nome, endereço e pagamento habitual — o nome só é digitado
-              quando o cliente é novo. */}
-          <Input
-            id={CAMPOS.whatsapp}
-            erro={erroDo(CAMPOS.whatsapp)}
-            label={telefoneOpcional ? "WhatsApp (opcional)" : "WhatsApp"}
-            value={whatsapp}
-            onChange={(e) => mudarWhatsapp(e.target.value)}
-            inputMode="tel"
-            maxLength={24}
-            placeholder="(00) 00000-0000"
-            hint={
-              telefoneOpcional && whatsappDigitos.length === 0
-                ? modalidade === "delivery"
-                  ? "Dá para lançar a entrega sem o WhatsApp. Sem ele, o pedido não entra no histórico do cliente, não pode ir para o fiado, o endereço não fica salvo e a equipe não consegue chamar o cliente pelo sistema."
-                  : "Dá para lançar só com o nome. Sem o WhatsApp, o pedido não entra no histórico do cliente e não pode ir para o fiado."
-                : "Identificador operacional do cliente. Cliente já cadastrado é reconhecido por ele."
-            }
-          />
-          {consultando ? (
-            <p className="m-0 text-[12.5px] text-muted" role="status">
-              Procurando cliente…
-            </p>
-          ) : reconhecido !== null ? (
-            <ResumoDoCliente dados={reconhecido} />
-          ) : null}
-          <Input
-            id={CAMPOS.nome}
-            erro={erroDo(CAMPOS.nome)}
-            label="Nome"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            maxLength={120}
-          />
-        </fieldset>
-        </div>
-
-        {modalidade === "delivery" ? (
-          <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
-            <legend className="px-1 text-[15px] font-bold text-ink">Endereço de entrega</legend>
-            {reconhecido !== null && !bloqueado && reconhecido.enderecos.length > 0 ? (
-              <EnderecosSalvos
-                enderecos={reconhecido.enderecos}
-                selecionado={enderecoSalvoId}
-                aoEscolher={aplicarEndereco}
-              />
-            ) : null}
-            <Input
-              label="CEP (opcional)"
-              value={cep}
-              onChange={(e) => {
-                setCep(e.target.value);
-                void preencherPeloCep(e.target.value);
-              }}
-              inputMode="numeric"
-              maxLength={12}
-              hint={
-                buscandoCep
-                  ? "Buscando o endereço…"
-                  : (avisoCep ?? "Se souber, comece por aqui: a gente completa rua, bairro e cidade.")
-              }
-            />
-            {taxaCombinada ? (
-              <p className="m-0 rounded-12 border border-tib bg-ti px-3 py-2 text-[13px] text-tif">
-                <span className="font-semibold">
-                  Taxa combinada para este endereço: {formatBRL(taxaCombinada.valor)}
-                </span>
-                {taxaCombinada.motivo ? ` · ${taxaCombinada.motivo}` : ""}. Já vem aplicada; dá para
-                trocar abaixo.
-              </p>
-            ) : null}
-            {/* Rota não localizada: a taxa à mão fica aqui, entre o CEP e o
-                endereço — onde a atendente está olhando (D-2026-10-16-141). */}
-            {rotaFalhou && contexto?.podeInformarTaxa ? (
-              <div className="rounded-12 border border-twb bg-tw p-3">
-                <p className="m-0 text-[13.5px] font-semibold text-twf">
-                  Não localizamos esse endereço no mapa.
-                </p>
-                <p className="m-0 mt-1 text-[12.5px] text-twf">
-                  Confira os dados abaixo ou informe a taxa combinada com o cliente. Ela fica
-                  registrada como taxa informada à mão.
-                </p>
-                <div className="mt-2 max-w-[220px]">
-                  <Input
-                    label="Taxa de entrega (R$)"
-                    value={taxaManual}
-                    onChange={(e) => setTaxaManual(e.target.value)}
-                    inputMode="decimal"
-                    placeholder="Ex.: 8,00"
-                    maxLength={8}
-                  />
-                </div>
-              </div>
-            ) : null}
-            {/* Em grade de 12 colunas: no celular as linhas de sempre (rua e
-                número, bairro, cidade e UF…); no modal do desktop, três linhas
-                em vez de cinco. */}
-            <div className="grid grid-cols-12 gap-x-3 gap-y-3">
-              <div className="col-span-9">
-                <Input id={CAMPOS.rua} erro={erroDo(CAMPOS.rua)} label="Rua" value={logradouro} onChange={(e) => setLogradouro(e.target.value)} maxLength={160} />
-              </div>
-              <div className="col-span-3">
-                <Input id={CAMPOS.numero} erro={erroDo(CAMPOS.numero)} label="Número" value={numero} onChange={(e) => setNumero(e.target.value)} maxLength={20} />
-              </div>
-              <div className={`col-span-12 ${emModal ? "lg:col-span-5" : ""}`}>
-                <Input id={CAMPOS.bairro} erro={erroDo(CAMPOS.bairro)} label="Bairro" value={bairro} onChange={(e) => setBairro(e.target.value)} maxLength={80} />
-              </div>
-              <div className={`col-span-9 ${emModal ? "lg:col-span-5" : ""}`}>
-                <Input id={CAMPOS.cidade} erro={erroDo(CAMPOS.cidade)} label="Cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={80} />
-              </div>
-              <div className={`col-span-3 ${emModal ? "lg:col-span-2" : ""}`}>
-                <Input
-                  id={CAMPOS.uf}
-                  erro={erroDo(CAMPOS.uf)}
-                  label="UF"
-                  value={uf}
-                  onChange={(e) => setUf(e.target.value.toUpperCase().slice(0, 2))}
-                  maxLength={2}
-                />
-              </div>
-              <div className={`col-span-12 ${emModal ? "lg:col-span-6" : ""}`}>
-                <Input
-                  label="Complemento"
-                  value={complemento}
-                  onChange={(e) => setComplemento(e.target.value)}
-                  maxLength={80}
-                  hint="Não entra no cálculo da distância."
-                />
-              </div>
-              <div className={`col-span-12 ${emModal ? "lg:col-span-6" : ""}`}>
-                <Input
-                  label="Ponto de referência"
-                  value={referencia}
-                  onChange={(e) => setReferencia(e.target.value)}
-                  maxLength={160}
-                  hint="Não entra no cálculo da distância."
-                />
-              </div>
-            </div>
-            {/* Prévia da taxa, logo abaixo do endereço. */}
-            {cotando ? (
-              <p role="status" className="m-0 rounded-12 bg-elev px-3 py-2.5 text-[13.5px] text-ink-2">
-                Calculando a taxa de entrega…
-              </p>
-            ) : cotacao?.ok ? (
-              <div role="status" className="rounded-12 border border-tgb bg-tg px-3 py-2.5">
-                <p className="m-0 flex items-baseline justify-between gap-3 text-[14.5px] font-bold text-tgf">
-                  <span>Taxa de entrega</span>
-                  <span className="tabular-nums">{formatBRL(cotacao.taxa)}</span>
-                </p>
-                <p className="m-0 mt-0.5 text-[12.5px] text-tgf">
-                  {cotacao.distancia_km.toFixed(1).replace(".", ",")} km de rota
-                  {cotacao.exige_aprovacao ? " · acima do raio automático: vai pedir aprovação da entrega" : ""}
-                </p>
-                {contexto?.podeInformarTaxa ? (
-                  trocandoTaxa ? (
-                    <div className="mt-2.5 flex flex-col gap-2 border-t border-tgb pt-2.5">
-                      <div className="grid gap-2 sm:grid-cols-[160px_1fr]">
-                        <Input
-                          id={CAMPOS.novaTaxa}
-                          erro={erroDo(CAMPOS.novaTaxa)}
-                          label="Nova taxa (R$)"
-                          value={taxaTrocada}
-                          onChange={(e) => setTaxaTrocada(e.target.value)}
-                          inputMode="decimal"
-                          placeholder="Ex.: 4,00"
-                          maxLength={8}
-                        />
-                        <div id={CAMPOS.motivoDaTroca}>
-                          <SelectMenu
-                            label="Motivo da troca"
-                            valor={motivoDaTroca}
-                            aoMudar={setMotivoDaTroca}
-                            placeholder="Escolha o motivo"
-                            opcoes={MOTIVOS_DE_TROCA_DA_TAXA.map((m) => ({ valor: m, texto: m }))}
-                          />
-                          <ErroDoCampo texto={erroDo(CAMPOS.motivoDaTroca)} />
-                        </div>
-                      </div>
-                      {motivoDaTroca === "Outro" ? (
-                        <Input
-                          id={CAMPOS.motivoOutro}
-                          erro={erroDo(CAMPOS.motivoOutro)}
-                          label="Descreva o motivo"
-                          value={motivoOutro}
-                          onChange={(e) => setMotivoOutro(e.target.value)}
-                          maxLength={160}
-                        />
-                      ) : null}
-                      <p className="m-0 text-[12px] text-tgf">
-                        Fica registrado no pedido, com a taxa calculada ({formatBRL(cotacao.taxa)}) e o motivo.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTrocandoTaxa(false);
-                          setTaxaTrocada("");
-                          setMotivoDaTroca("");
-                          setMotivoOutro("");
-                        }}
-                        className="min-h-touch cursor-pointer self-start border-0 bg-transparent p-0 text-[13px] font-semibold text-tgf underline underline-offset-2"
-                      >
-                        Manter a taxa calculada
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setTrocandoTaxa(true)}
-                      className="mt-1.5 min-h-touch cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-tgf underline underline-offset-2"
-                    >
-                      Trocar a taxa
-                    </button>
-                  )
-                ) : null}
-              </div>
-            ) : cotacao && !cotacao.ok ? (
-              <p role="alert" className="m-0 rounded-12 bg-td px-3 py-2.5 text-[13px] font-semibold text-tdf">
-                {cotacao.erro}
-                {cotacao.motivo === "fora_de_area" && typeof cotacao.distancia_km === "number"
-                  ? ` Distância calculada: ${cotacao.distancia_km.toFixed(1).replace(".", ",")} km${
-                      typeof cotacao.distancia_maxima_km === "number"
-                        ? ` (atendemos até ${cotacao.distancia_maxima_km.toString().replace(".", ",")} km)`
-                        : ""
-                    }.`
-                  : ""}
-                {cotacao.motivo !== "fora_de_area" && contexto?.podeInformarTaxa
-                  ? taxaCombinada
-                    ? " Usando a taxa combinada deste endereço."
-                    : " Informe a taxa no campo logo abaixo do CEP."
-                  : ""}
-              </p>
-            ) : (
-              <p className="m-0 text-[12.5px] text-muted">
-                Com rua, número, bairro e cidade preenchidos, a taxa aparece aqui.
-              </p>
-            )}
-          </fieldset>
-        ) : null}
-
-        <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("pagamento")}`}>
-          <legend className="px-1 text-[15px] font-bold text-ink">Pagamento esperado</legend>
-          {formas.length === 0 ? (
-            <p className="m-0 text-[14px] text-ink-2">
-              Nenhuma forma de pagamento disponível para esta modalidade.
-            </p>
-          ) : (
-            <>
-              <div id={CAMPOS.forma}>
-                <SelectMenu
-                  label="Forma"
-                  valor={formaId}
-                  aoMudar={(valor) => {
-                    setFormaId(valor);
-                    setPrecisaTroco(false);
-                  }}
-                  opcoes={[
-                    { valor: "", texto: "Escolha…" },
-                    ...formas.map((f) => ({ valor: f.id, texto: f.nome })),
-                  ]}
-                />
-                <ErroDoCampo texto={erroDo(CAMPOS.forma)} />
-              </div>
-
-              {forma?.exige_bandeira ? <BandeirasAceitas bandeiras={forma.bandeiras} /> : null}
-
-              {reconhecido?.pagamento_habitual && !bloqueado ? (
-                <p className="m-0 text-[12.5px] text-ink-2">
-                  Costuma pagar com {reconhecido.pagamento_habitual.forma}
-                  {reconhecido.pagamento_habitual.pede_troco ? ", e costuma pedir troco" : ""}.
-                  Confirme com o cliente.
-                </p>
-              ) : null}
-
-              {forma?.permite_troco ? (
-                <div>
-                  <label className="flex min-h-touch cursor-pointer items-center gap-2 text-[14.5px] text-ink">
-                    <input
-                      type="checkbox"
-                      checked={precisaTroco}
-                      onChange={(e) => setPrecisaTroco(e.target.checked)}
-                      className="size-[18px]"
-                    />
-                    Precisa de troco
-                  </label>
-                  {precisaTroco ? (
-                    <Input
-                      id={CAMPOS.troco}
-                      erro={erroDo(CAMPOS.troco)}
-                      label="Troco para quanto?"
-                      value={trocoPara}
-                      onChange={(e) => setTrocoPara(e.target.value)}
-                      inputMode="decimal"
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-
-              <p className="m-0 text-[12px] text-muted">
-                Isto é o pagamento ESPERADO. O recebido de fato é registrado no caixa.
-              </p>
-            </>
-          )}
-        </fieldset>
-
-        <fieldset className={`m-0 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("pagamento")}`}>
-          <legend className="px-1 text-[15px] font-bold text-ink">Observação</legend>
-          <Textarea
-            label="Observação do pedido"
-            value={observacao}
-            onChange={(e) => setObservacao(e.target.value)}
-            maxLength={500}
-            rows={2}
-          />
-        </fieldset>
-      </div>
+{blocoEndereco}
+{blocoPagamento}
+{blocoObservacao}      </div>
 
       <div className="flex flex-col gap-4">
         <section className={`rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("itens")}`}>
           <h2 className="m-0 mb-3 text-[15px] font-bold text-ink">Itens</h2>
 
-          {itens.length === 0 ? (
-            <>
-              <p className="m-0 mb-3 text-[13.5px] text-ink-2">
-                Nenhum item ainda. Procure o produto abaixo e configure como o cliente pediu.
-              </p>
-              <ErroDoCampo texto={erroDo(CAMPOS.busca)} />
-            </>
-          ) : (
-            <ul className="m-0 mb-3 list-none p-0">
-              {itens.map((i) => (
-                <li
-                  key={i.linha}
-                  className="border-b border-border-shalon py-2 last:border-0"
-                >
-                  <div className="flex justify-between gap-3">
-                    <span className="text-[14.5px] font-semibold text-ink">
-                      {i.quantidade}× {i.nome}
-                    </span>
-                    <span className="whitespace-nowrap tabular-nums text-[14.5px] text-ink">
-                      {formatBRL(i.total)}
-                    </span>
-                  </div>
-                  {i.rotulos.map((r) => (
-                    <p key={r} className="m-0 text-[12.5px] text-ink-2">
-                      {r}
-                    </p>
-                  ))}
-                  {i.observacao ? (
-                    <p className="m-0 text-[12.5px] italic text-twf">“{i.observacao}”</p>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setItens((lista) => lista.filter((x) => x.linha !== i.linha))}
-                    className="mt-1 min-h-touch cursor-pointer border-0 bg-transparent p-0 text-[12.5px] font-semibold text-danger"
-                  >
-                    Remover
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {reconhecido !== null ? (
-            <AtalhosDoCliente
-              key={reconhecido.cliente.id}
-              dados={reconhecido}
-              aoAdicionar={(novos) => setItens((lista) => [...lista, ...novos])}
-            />
-          ) : null}
-
+{listaDeItens}
+{atalhosDoCliente}
           <EscolherProduto aoAdicionar={(item) => setItens((lista) => [...lista, item])} />
         </section>
 
         <section className={`rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("pagamento")}`}>
-          <div className="flex justify-between text-[14.5px] text-ink-2">
-            <span>Subtotal dos itens</span>
-            <span className="tabular-nums">{formatBRL(subtotal)}</span>
-          </div>
-          <div className="flex justify-between text-[14.5px] text-ink-2">
-            <span>Taxa de entrega</span>
-            <span className="text-[13px]">{textoDaTaxa}</span>
-          </div>
-
-          {erro !== null ? (
-            <p
-              role="alert"
-              className="m-0 mt-3 rounded-10 bg-td px-3 py-2 text-[13px] font-semibold text-tdf"
-            >
-              {erro}
-            </p>
-          ) : null}
-
-          {modalidade === "delivery" && rotaFalhou && !contexto?.podeInformarTaxa ? (
-            <p className="m-0 mt-3 rounded-10 bg-tw px-3 py-2 text-[12.5px] font-semibold text-twf">
-              Não deu para calcular a entrega até esse endereço. Confira o endereço, ou peça a
-              quem tem permissão de alterar a taxa para lançar este pedido.
-            </p>
-          ) : null}
-
-          {/* O QUE FALTA, antes de clicar em tom neutro; depois da tentativa,
-              em destaque e com o que fazer. O botão continua clicável: o
-              clique é o que leva até o campo (D-2026-11-19-191). */}
-          {!enviando && pendencias.length > 0 ? (
-            mostrarFaltas ? (
-              <div role="alert" className="mt-3 rounded-10 bg-td px-3 py-2 text-[13px] text-tdf">
-                <p className="m-0 font-semibold">Para lançar, falta:</p>
-                <ul className="m-0 mt-1 list-disc pl-5">
-                  {pendencias.map((p) => (
-                    <li key={p.campo}>{p.texto}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="m-0 mt-3 text-[12.5px] text-ink-2" role="status">
-                Falta preencher: {pendencias.map((p) => p.curto).join(", ")}.
-              </p>
-            )
-          ) : null}
-
-          {/* Opcional que faltou: só avisa, não segura o pedido. */}
-          {telefoneOpcional && whatsappDigitos.length === 0 ? (
-            <p className="m-0 mt-3 rounded-10 bg-tw px-3 py-2 text-[12.5px] text-twf">
-              Sem WhatsApp: o pedido não entra no histórico do cliente e não pode ir para o fiado.
-            </p>
-          ) : null}
-
-          <button
-            type="button"
-            disabled={enviando}
-            onClick={tentarLancar}
-            aria-keyshortcuts="Control+Enter"
-            className="motion-interactive mt-3 flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-13 border-0 bg-cta text-[16px] font-semibold text-cta-fg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-tn disabled:text-muted disabled:opacity-100"
-          >
-            {enviando
-              ? "Lançando…"
-              : taxaInformada !== null
-                ? `Lançar com taxa de ${formatBRL(taxaInformada)}`
-                : "Lançar pedido"}
-          </button>
-
-          <p className="m-0 mt-2 text-[12px] text-muted">
-            O pedido entra na fila e ainda precisa ser aceito. Todos os valores são
-            recalculados no servidor no momento do lançamento.
-          </p>
-        </section>
+{conteudoDoLancamento}        </section>
       </div>
 
       {emModal && mostrarFaltas && indiceDaEtapa < ETAPAS.length - 1 && pendencias.some((p) => p.etapa === etapa) ? (

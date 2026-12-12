@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { formatBRL } from "@/lib/format";
 import {
   buscarProdutos,
@@ -42,9 +43,19 @@ import type { DadosDoConfigurador } from "@/ui/configurador/tipos";
 export function EscolherProduto({
   aoAdicionar,
   rotuloAcao = "Adicionar ao pedido",
+  destinoDoDetalhe = null,
+  aoMudarDetalhe,
 }: {
   aoAdicionar: (item: ItemDoRascunho) => void;
   rotuloAcao?: string;
+  /**
+   * Tela inteira do novo pedido (D-2026-12-12-198): o detalhe do item (tamanho,
+   * sabores, borda…) abre neste elemento, na coluna da direita, e o cardápio
+   * continua à vista. Sem ele, o detalhe toma o lugar da lista, como antes.
+   */
+  destinoDoDetalhe?: HTMLElement | null;
+  /** Avisa quem envolve que o detalhe abriu ou fechou. */
+  aoMudarDetalhe?: (aberto: boolean) => void;
 }) {
   const [termo, setTermo] = useState("");
   const [resultados, setResultados] = useState<ResultadoBusca[]>([]);
@@ -62,7 +73,12 @@ export function EscolherProduto({
   const [daCategoria, setDaCategoria] = useState<ResultadoBusca[] | null>(null);
   const campoBusca = useRef<HTMLInputElement>(null);
   const areaDoConfigurador = useRef<HTMLDivElement>(null);
-  const naBusca = dados === null && fogazza === null;
+  const lateral = destinoDoDetalhe !== null;
+  const naBusca = lateral || (dados === null && fogazza === null);
+  const detalheAberto = dados !== null || fogazza !== null;
+  useEffect(() => {
+    aoMudarDetalhe?.(detalheAberto);
+  }, [detalheAberto, aoMudarDetalhe]);
 
   // Ao abrir o configurador (ou a lista de sabores da fogazza) a busca sai da
   // tela e leva o foco junto. Sem devolvê-lo, o teclado ficaria no vazio e
@@ -173,8 +189,43 @@ export function EscolherProduto({
     setFogazza(null);
   }
 
+  useEffect(() => {
+    if (!lateral || !detalheAberto) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setDados(null);
+      setFogazza(null);
+      campoBusca.current?.focus();
+    };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [lateral, detalheAberto]);
+
+  // Tela inteira: a primeira categoria já vem aberta, como num cardápio.
+  useEffect(() => {
+    if (!lateral || categoria !== null || atalhos === null || atalhos.categorias.length === 0) return;
+    const primeira = atalhos.categorias[0]!;
+    // Abertura única, ao chegar os atalhos; não é estado derivado de render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCategoria(primeira);
+    void listarProdutosDaCategoria(primeira.slug).then(setDaCategoria);
+    // Só ao chegar os atalhos: depois disso a pessoa escolhe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lateral, atalhos]);
+
+  const botaoFechar = (
+    <button
+      type="button"
+      onClick={recomecar}
+      className="min-h-touch cursor-pointer rounded-11 border-[1.5px] border-border-shalon bg-surface px-3 text-[13px] font-semibold text-ink"
+    >
+      {lateral ? "← Voltar ao pedido" : "Trocar produto"}
+    </button>
+  );
+
+  let painel: React.ReactNode = null;
   if (dados !== null) {
-    return (
+    painel = (
       <div
         ref={areaDoConfigurador}
         tabIndex={-1}
@@ -182,13 +233,7 @@ export function EscolherProduto({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="m-0 text-[15px] font-bold text-ink">{titulo}</h3>
-          <button
-            type="button"
-            onClick={recomecar}
-            className="min-h-touch cursor-pointer rounded-11 border-[1.5px] border-border-shalon bg-surface px-3 text-[13px] font-semibold text-ink"
-          >
-            Trocar produto
-          </button>
+          {botaoFechar}
         </div>
 
         <NucleoConfigurador
@@ -214,27 +259,21 @@ export function EscolherProduto({
               rotulos: item.montado.rotulos,
             });
             recomecar();
-            setTermo("");
-            setResultados([]);
+            if (!lateral) {
+              setTermo("");
+              setResultados([]);
+            }
           }}
         />
       </div>
     );
-  }
-
-  if (fogazza !== null) {
+  } else if (fogazza !== null) {
     const visiveis = filtrarSabores(fogazza.sabores, filtroSabor);
-    return (
+    painel = (
       <div className="rounded-12 border border-border-shalon bg-elev p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="m-0 text-[15px] font-bold text-ink">{fogazza.card.nome}</h3>
-          <button
-            type="button"
-            onClick={recomecar}
-            className="min-h-touch cursor-pointer rounded-11 border-[1.5px] border-border-shalon bg-surface px-3 text-[13px] font-semibold text-ink"
-          >
-            Trocar produto
-          </button>
+          {botaoFechar}
         </div>
 
         <label htmlFor="busca-sabor-fogazza" className="mb-[6px] mt-2 block text-[13.5px] font-semibold text-ink">
@@ -286,6 +325,8 @@ export function EscolherProduto({
     );
   }
 
+  if (painel !== null && !lateral) return painel;
+
   const buscando = categoria === null && termo.trim().length >= 2;
   const linhasDaCategoria =
     categoria !== null && daCategoria !== null ? filtrarSabores(daCategoria, termo) : [];
@@ -317,7 +358,8 @@ export function EscolherProduto({
   );
 
   return (
-    <div className="rounded-12 border border-border-shalon bg-elev p-3">
+    <div className={lateral ? "" : "rounded-12 border border-border-shalon bg-elev p-3"}>
+      {lateral && painel !== null && destinoDoDetalhe ? createPortal(painel, destinoDoDetalhe) : null}
       <label htmlFor="busca-produto" className="mb-[6px] block text-[13.5px] font-semibold text-ink">
         {categoria !== null ? `Filtrar em ${categoria.nome}` : "Procurar produto"}
       </label>
@@ -405,7 +447,7 @@ export function EscolherProduto({
 
       {categoria !== null && daCategoria !== null ? (
         linhasDaCategoria.length > 0 ? (
-          <ul className="scrollbar-subtle m-0 mt-2 max-h-[300px] list-none overflow-y-auto p-0">
+          <ul className={lateral ? "m-0 mt-2 list-none p-0" : "scrollbar-subtle m-0 mt-2 max-h-[300px] list-none overflow-y-auto p-0"}>
             {linhasDaCategoria.map(linha)}
           </ul>
         ) : (

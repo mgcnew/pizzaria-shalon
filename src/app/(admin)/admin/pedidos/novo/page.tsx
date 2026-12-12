@@ -22,6 +22,12 @@ export default async function Page() {
   ]);
   const autorizado = podeNaUI(sessao, "orders.create_manual");
 
+  // Tela inteira, por cima do painel (D-2026-12-12-198). Sem a permissão,
+  // fica a página comum com o aviso.
+  if (autorizado) {
+    return <NovoPedido telaCheia formasPorModalidade={{ delivery: entrega, pickup: retirada }} />;
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <Link
@@ -30,26 +36,10 @@ export default async function Page() {
       >
         ← Voltar para a fila
       </Link>
-
-      <header>
-        <h1 className="m-0 font-display text-[24px] font-extrabold text-ink">Novo pedido</h1>
-        <p className="m-0 text-[13.5px] text-ink-2">
-          Para pedidos recebidos por WhatsApp, telefone, balcão, iFood ou outro canal.
-        </p>
-      </header>
-
-      {autorizado ? (
-        <NovoPedido formasPorModalidade={{ delivery: entrega, pickup: retirada }} />
-      ) : (
-        <div className="rounded-16 border border-tdb bg-td p-4">
-          <p className="m-0 text-[15px] font-bold text-tdf">
-            Seu acesso não inclui lançar pedidos
-          </p>
-          <p className="m-0 mt-1 text-[14px] text-ink-2">
-            Fale com a Owner se precisar dessa permissão.
-          </p>
-        </div>
-      )}
+      <div className="rounded-16 border border-tdb bg-td p-4">
+        <p className="m-0 text-[15px] font-bold text-tdf">Seu acesso não inclui lançar pedidos</p>
+        <p className="m-0 mt-1 text-[14px] text-ink-2">Fale com a Owner se precisar dessa permissão.</p>
+      </div>
     </div>
   );
 }

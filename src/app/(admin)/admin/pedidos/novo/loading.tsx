@@ -7,8 +7,8 @@ import {
 } from "../../_ui/Esqueletos";
 
 /**
- * Skeleton da página de novo pedido, usada em acesso direto. Vindo da fila, a
- * rota é interceptada e quem carrega é o modal (`@modal/(.)pedidos/novo`).
+ * Skeleton da página de novo pedido. Desde D-2026-12-12-198 ela é sempre a
+ * tela inteira; não há mais modal interceptando a rota.
  */
 export default function Loading() {
   return (

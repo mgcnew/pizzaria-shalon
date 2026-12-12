@@ -5758,3 +5758,26 @@ cozinha. É só apresentação: transições continuam pelo banco.
 
 **Onde foi formalizada:** `etapaDoQuadro` em `src/domain/pedidos/estados.ts` (com teste) e
 `CentralDePedidos.tsx`.
+
+---
+
+## D-2026-12-12-198 — Novo visual do painel, etapa 3: novo pedido em tela inteira
+
+**Decisão (Marcelo, 12/12/2026; parte do plano D-196).** O novo pedido deixa de ser modal e
+vira tela inteira, por cima do painel: no topo, voltar, o título e **Balcão | Delivery**
+(como o cliente recebe); à esquerda, o cardápio, com a busca, as categorias (a primeira já
+aberta) e os atalhos do cliente reconhecido; à direita, o pedido: itens, canal, cliente,
+endereço (no delivery), pagamento esperado, observação e, fixo embaixo, os valores e
+"Lançar pedido" (Ctrl+Enter). Ao tocar num produto, o detalhe (tamanho, sabores, borda,
+massa, adicionais, observação e quantidade) abre **na coluna da direita, no lugar do
+pedido**, e volta ao pedido ao adicionar, com "← Voltar ao pedido" ou com Esc. No celular o
+cardápio ocupa a tela, "Ver pedido · total" fica no rodapé, e o pedido e o detalhe abrem por
+cima. Os campos, as validações e o lançamento são os mesmos de antes; preço continua do
+servidor. O link antigo `?novo=1` leva à tela nova; a rota interceptada do modal saiu.
+
+**Fica para depois.** Botões de tamanho com preço direto na linha de cada sabor (como na
+referência) pedem uma consulta nova com os tamanhos de cada produto; hoje o toque no sabor
+abre o detalhe já com os tamanhos.
+
+**Onde foi formalizada:** `NovoPedido.tsx` (modo `telaCheia`), `EscolherProduto.tsx`
+(detalhe na coluna da direita) e `pedidos/novo/page.tsx`.

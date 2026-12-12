@@ -1,10 +1,10 @@
 import { ESTADOS_DO_PEDIDO, rotuloInterno, type EstadoDoPedido } from "@/domain/pedidos/estados";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Abas, type Aba } from "@/ui/patterns";
 import { obterSessaoInterna, podeNaUI } from "@/application/auth/sessao";
 import { obterLojaPublica } from "@/application/publico/consultas";
-import { formasDePagamento } from "@/application/checkout/consultas";
 import { esperaDaFila, listarEncerrados, listarFila, obterPedido } from "@/application/pedidos/consultas";
 import {
   descreverJanela,
@@ -19,7 +19,6 @@ import { obterCaixa } from "@/application/caixa/consultas";
 import { AtalhosDePedidos } from "./_ui/AtalhosDePedidos";
 import { CentralDePedidos } from "./_ui/CentralDePedidos";
 import { EncerradosComBusca } from "./_ui/EncerradosComBusca";
-import { ModalNovoPedido } from "./_ui/ModalNovoPedido";
 import { ModalPedido } from "./_ui/ModalPedido";
 
 export const metadata: Metadata = { title: "Pedidos" };
@@ -87,10 +86,8 @@ export default async function Page({
 
   const cobraveis = Object.fromEntries(aReceber.pedidos.map((p) => [p.id, p]));
   const podeCriarPedido = podeNaUI(sessao, "orders.create_manual");
-  const abrirNovoPedido = novo === "1" && podeCriarPedido;
-  const [formasEntrega, formasRetirada] = abrirNovoPedido
-    ? await Promise.all([formasDePagamento("delivery"), formasDePagamento("pickup")])
-    : [[], []];
+  // O novo pedido é tela própria desde D-2026-12-12-198; o link antigo leva até ela.
+  if (novo === "1" && podeCriarPedido) redirect("/admin/pedidos/novo");
 
   // O horário é formatado AQUI, no fuso configurado da loja. Deixar para o
   // navegador faria o balcão e a cozinha verem horas diferentes se algum
@@ -227,12 +224,6 @@ export default async function Page({
           podeFiado={podeNaUI(sessao, "orders.defer_payment")}
         />
       )}
-
-      {abrirNovoPedido ? (
-        <ModalNovoPedido
-          formasPorModalidade={{ delivery: formasEntrega, pickup: formasRetirada }}
-        />
-      ) : null}
 
       {tipoModal && pedidoModal ? (
         <ModalPedido
