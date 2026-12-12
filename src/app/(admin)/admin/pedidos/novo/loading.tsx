@@ -3,8 +3,8 @@ import { TelaCarregando } from "../../_ui/Esqueletos";
 
 /**
  * Skeleton do novo pedido em tela inteira (D-2026-12-12-198), no mesmo formato
- * da tela: topo com Balcão | Delivery, faixa do cliente e cardápio à esquerda,
- * pedido à direita (D-2026-12-19-208).
+ * da tela: topo com Balcão | Delivery, faixa do cliente na largura toda e,
+ * abaixo, cardápio e pedido (D-2026-12-19-210).
  * O de antes tinha o formato da página comum dentro do painel, e a troca para
  * a tela inteira dava um salto.
  */
@@ -16,17 +16,14 @@ export default function Loading() {
         <p className="m-0 flex-1 font-display text-[19px] font-extrabold text-ink sm:text-[22px]">Novo pedido</p>
         <Skeleton className="h-11 w-[180px] rounded-12" />
       </div>
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="shrink-0 px-3 pt-4 sm:px-5 lg:pb-4">
+        <div className="flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4">
+          <Skeleton className="h-[50px] w-full rounded-12" />
+          <Skeleton className="h-11 w-40 rounded-12" />
+        </div>
+      </div>
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px] lg:border-t lg:border-border-shalon">
         <div className="flex flex-col gap-3 px-3 pt-4 sm:px-5">
-          <div className="flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4">
-            <Skeleton className="h-[50px] w-full rounded-12" />
-            <Skeleton className="h-11 w-40 rounded-12" />
-            <div className="flex gap-2">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-11 w-24 rounded-pill" />
-              ))}
-            </div>
-          </div>
           <Skeleton className="h-12 w-full rounded-11" />
           <div className="flex gap-2">
             {[0, 1, 2, 3].map((i) => (
