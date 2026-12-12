@@ -5893,3 +5893,13 @@ preencher" fixo no rodapé pesava a tela.
    primeiro campo (D-2026-11-19-191 continua).
 
 **Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx` e `admin/page.tsx`.
+
+## D-2026-12-19-205 — Aviso "Para lançar, falta" com botão de fechar
+
+**Pedido (Marcelo, 19/12/2026).** O aviso só aparece ao clicar em Lançar com algo vazio
+(D-204) e agora tem um X para fechar: a pessoa vê o que falta, fecha, preenche e segue.
+Os erros marcados nos próprios campos continuam até serem resolvidos, e um novo clique
+em Lançar com algo vazio reabre o aviso. Revê a parte "nada de caixa para fechar" de
+D-2026-11-19-191; o clique continua levando ao primeiro campo.
+
+**Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`.

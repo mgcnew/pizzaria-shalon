@@ -172,6 +172,9 @@ export function NovoPedido({
   const [erro, setErro] = useState<string | null>(null);
   // Ligado na primeira tentativa de avançar ou lançar com algo faltando.
   const [mostrarFaltas, setMostrarFaltas] = useState(false);
+  // O aviso "Para lançar, falta" fecha no X; os erros nos campos continuam
+  // (D-2026-12-19-205). Cada novo clique em Lançar com algo vazio reabre.
+  const [avisoDeFaltas, setAvisoDeFaltas] = useState(false);
 
   /**
    * CEP é opcional no balcão (D-2026-10-16-138). Quando digitado, completa
@@ -549,13 +552,14 @@ export function NovoPedido({
 
   /**
    * Faltou algo obrigatório: diz o quê e leva ao primeiro campo, trocando de
-   * passo se preciso. É um clique só: nada de caixa para fechar
-   * (D-2026-11-19-191).
+   * passo se preciso (D-2026-11-19-191). O aviso do rodapé pode ser fechado
+   * para a pessoa preencher com a tela livre (D-2026-12-19-205).
    */
   function irParaOQueFalta(faltas: Falta[]) {
     const primeira = faltas[0];
     if (!primeira) return;
     setMostrarFaltas(true);
+    setAvisoDeFaltas(true);
     if (emModal && primeira.etapa !== etapa) mudarEtapa(primeira.etapa);
     focarCampoDepoisDeDesenhar(primeira.campo);
   }
@@ -1175,9 +1179,9 @@ export function NovoPedido({
   {/* O QUE FALTA só aparece depois de clicar em Lançar com algo vazio
       (D-2026-12-19-204); antes, nada fixo no rodapé. O botão continua
       clicável: o clique é o que leva até o campo (D-2026-11-19-191). */}
-  {!enviando && pendencias.length > 0 && mostrarFaltas ? (
-    (
-      <div role="alert" className="mt-3 rounded-10 bg-td px-3 py-2 text-[13px] text-tdf">
+  {!enviando && pendencias.length > 0 && avisoDeFaltas ? (
+    <div role="alert" className="mt-3 flex items-start gap-2 rounded-12 border border-tdb bg-td py-2.5 pl-3 pr-1.5 text-[13px] text-tdf">
+      <div className="min-w-0 flex-1">
         <p className="m-0 font-semibold">Para lançar, falta:</p>
         <ul className="m-0 mt-1 list-disc pl-5">
           {pendencias.map((p) => (
@@ -1185,7 +1189,17 @@ export function NovoPedido({
           ))}
         </ul>
       </div>
-    )
+      <button
+        type="button"
+        onClick={() => setAvisoDeFaltas(false)}
+        aria-label="Fechar aviso"
+        className="motion-interactive -mt-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-10 border-0 bg-transparent text-tdf transition-colors hover:bg-tdb/40"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]">
+          <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </button>
+    </div>
   ) : null}
 
   <button
