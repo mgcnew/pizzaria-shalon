@@ -121,9 +121,12 @@ function Aba({
 export function BarraInferiorAdmin({
   permissoes,
   seletorDeTema,
+  notificacoes = null,
 }: {
   permissoes: readonly string[];
   seletorDeTema: ReactNode;
+  /** Histórico e som das notificações (D-2026-12-12-196). */
+  notificacoes?: ReactNode;
 }) {
   const pathname = usePathname();
   const [aberta, setAberta] = useState(false);
@@ -230,6 +233,12 @@ export function BarraInferiorAdmin({
             </div>
 
             <MenuLateralAdmin aoClicarEmLink={aoClicarEmLink} permissoes={permissoes} excluir={naBarra} />
+
+            {notificacoes ? (
+              <div className="shrink-0 border-t border-admin-nav-border px-3 py-1.5" onClick={() => setAberta(false)}>
+                {notificacoes}
+              </div>
+            ) : null}
 
             <div className="flex min-h-[60px] shrink-0 items-center justify-between border-t border-admin-nav-border px-4">
               <span className="text-[13.5px] font-semibold text-admin-nav-text">Tema</span>

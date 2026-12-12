@@ -35,7 +35,7 @@ export default async function Page() {
   ]);
 
   return (
-    <div className="flex min-h-[calc(100dvh-111px)] flex-col gap-5">
+    <div className="flex min-h-[calc(100dvh-111px)] lg:min-h-[calc(100dvh-64px)] flex-col gap-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="m-0 font-display text-[24px] font-bold text-ink">PDV</h1>

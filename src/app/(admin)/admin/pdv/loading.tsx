@@ -8,7 +8,7 @@ import { CabecalhoCarregando, TelaCarregando } from "../_ui/Esqueletos";
  */
 export default function Loading() {
   return (
-    <TelaCarregando nome="o PDV" className="flex min-h-[calc(100dvh-111px)] flex-col gap-5">
+    <TelaCarregando nome="o PDV" className="flex min-h-[calc(100dvh-111px)] lg:min-h-[calc(100dvh-64px)] flex-col gap-5">
       <CabecalhoCarregando
         titulo="PDV"
         subtitulo={2}

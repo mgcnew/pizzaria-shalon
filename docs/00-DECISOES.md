@@ -5720,3 +5720,24 @@ retoma: a promoção continua como estava.
 
 **Onde foi formalizada:** `editarPromocao` em `src/application/catalogo/acoes.ts`,
 `alvosDasPromocoes` em `consultas.ts` e `PainelPromocoes.tsx`.
+
+---
+
+## D-2026-12-12-196 — Novo visual do painel, etapa 1: barra lateral e notificações
+
+**Pedido (Marcelo, 12/12/2026).** Reorganizar o painel inspirado em referências de outro
+sistema, mantendo cores, fontes e identidade da Shalon. Plano em 3 etapas: (1) barra
+lateral e notificações; (2) pedidos em quadro por etapa, com filtros Todos, Balcão e
+Delivery e a tabela como opção; (3) novo pedido em tela inteira, com o detalhe da pizza
+abrindo na coluna da direita. Sem mesas e sem tela de cozinha (CLAUDE.md §46).
+
+**Etapa 1 (esta).** No computador não há mais barra no topo: a logo fica no topo da barra
+lateral, no lugar de "Painel administrativo"; Anotações, Notificações, Tema e o usuário
+ficam no rodapé dela. O sino sai: o que é novo aparece num aviso no rodapé da tela, com
+"Ver" e "Limpar" (marca como lido), e some quando não há pendência. Histórico e som ficam
+no painel aberto por "Notificações" (no celular, na folha "Mais"). O alerta sonoro e o
+tempo real continuam como antes (CLAUDE.md §40). No celular segue o cabeçalho compacto,
+sem o sino.
+
+**Onde foi formalizada:** `src/app/(admin)/layout.tsx` e
+`src/ui/notificacoes/CentralDeNotificacoes.tsx`, que substitui `SinoNotificacoesAdmin.tsx`.

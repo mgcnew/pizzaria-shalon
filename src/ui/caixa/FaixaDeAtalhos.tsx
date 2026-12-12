@@ -28,7 +28,7 @@ export function FaixaDeAtalhos({
     <div
       role="toolbar"
       aria-label="Atalhos"
-      className="sticky top-[53px] z-20 flex flex-wrap gap-1.5 rounded-12 border border-border-shalon bg-elev p-1.5 shadow-[0_4px_14px_rgb(41_37_36/0.08)]"
+      className="sticky top-[53px] z-20 flex lg:top-2 flex-wrap gap-1.5 rounded-12 border border-border-shalon bg-elev p-1.5 shadow-[0_4px_14px_rgb(41_37_36/0.08)]"
     >
       {atalhos.map((a) => (
         <button

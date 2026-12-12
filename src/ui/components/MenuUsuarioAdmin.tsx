@@ -7,10 +7,13 @@ export function MenuUsuarioAdmin({
   nome,
   papeis,
   acaoSair,
+  lateral = false,
 }: {
   nome: string;
   papeis: string[];
   acaoSair: () => Promise<void>;
+  /** No rodapé da barra lateral (D-2026-12-12-196): cartão inteiro e menu para cima. */
+  lateral?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const raizRef = useRef<HTMLDivElement>(null);
@@ -38,7 +41,7 @@ export function MenuUsuarioAdmin({
   }, [aberto]);
 
   return (
-    <div ref={raizRef} className="relative ml-auto">
+    <div ref={raizRef} className={lateral ? "relative w-full" : "relative ml-auto"}>
       <button
         ref={botaoRef}
         type="button"
@@ -51,12 +54,14 @@ export function MenuUsuarioAdmin({
         aria-expanded={aberto}
         aria-controls="menu-usuario-admin"
         onClick={() => setAberto((valor) => !valor)}
-        className="motion-interactive group flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-12 border border-border-shalon bg-surface p-1 text-left transition-colors hover:border-brand-orange hover:bg-elev sm:h-auto sm:min-h-touch sm:px-1.5 sm:py-1.5 sm:pr-3"
+        className={lateral
+          ? "motion-interactive group flex min-h-[52px] w-full cursor-pointer items-center gap-2.5 rounded-12 border border-admin-nav-border bg-surface p-1.5 pr-2.5 text-left transition-colors hover:border-brand-orange"
+          : "motion-interactive group flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-12 border border-border-shalon bg-surface p-1 text-left transition-colors hover:border-brand-orange hover:bg-elev sm:h-auto sm:min-h-touch sm:px-1.5 sm:py-1.5 sm:pr-3"}
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-9 bg-tn text-[12px] font-extrabold uppercase text-ink sm:h-8 sm:w-8 sm:rounded-10 sm:text-[13px]">
           {nome.charAt(0)}
         </span>
-        <span className="hidden min-w-0 sm:block">
+        <span className={lateral ? "min-w-0 flex-1" : "hidden min-w-0 sm:block"}>
           <span className="block max-w-[150px] truncate text-[12.5px] font-bold leading-tight text-ink">
             {nome}
           </span>
@@ -68,7 +73,7 @@ export function MenuUsuarioAdmin({
           aria-hidden="true"
           viewBox="0 0 24 24"
           fill="none"
-          className={["motion-interactive hidden h-4 w-4 text-muted transition-transform sm:block", aberto ? "rotate-180" : ""].join(" ")}
+          className={["motion-interactive hidden h-4 w-4 shrink-0 text-muted transition-transform sm:block", aberto !== lateral ? "rotate-180" : ""].join(" ")}
         >
           <path d="m7 9.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -77,7 +82,7 @@ export function MenuUsuarioAdmin({
       {aberto ? (
         <div
           id="menu-usuario-admin"
-          className="motion-popover-in absolute right-0 top-[calc(100%+8px)] z-60 w-[min(290px,calc(100vw-32px))] overflow-hidden rounded-16 border border-border-shalon bg-surface p-2 shadow-[0_18px_50px_rgb(30_24_20/0.2)]"
+          className={`motion-popover-in absolute z-60 ${lateral ? "bottom-[calc(100%+8px)] left-0 w-full min-w-[230px]" : "right-0 top-[calc(100%+8px)] w-[min(290px,calc(100vw-32px))]"} overflow-hidden rounded-16 border border-border-shalon bg-surface p-2 shadow-[0_18px_50px_rgb(30_24_20/0.2)]`}
         >
           <div className="border-b border-border-shalon px-2.5 pb-2.5 pt-1">
             <p className="m-0 truncate text-[14px] font-bold text-ink">{nome}</p>

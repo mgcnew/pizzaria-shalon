@@ -100,7 +100,12 @@ function ChipDaReferencia({
   );
 }
 
-export function NotasRapidas() {
+export function NotasRapidas({
+  lateral = false,
+}: {
+  /** Na barra lateral (D-2026-12-12-196): o botão vira linha e o painel abre ao lado. */
+  lateral?: boolean;
+} = {}) {
   const raiz = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const [aberto, setAberto] = useState(false);
@@ -244,7 +249,29 @@ export function NotasRapidas() {
   const itensDaBusca = resultados && resultados.termo === termoLimpo ? resultados.itens : null;
 
   return (
-    <div ref={raiz} className="relative shrink-0">
+    <div ref={raiz} className={lateral ? "relative w-full" : "relative shrink-0"}>
+      {lateral ? (
+        <button
+          type="button"
+          onClick={abrir}
+          aria-expanded={aberto}
+          aria-label={abertas > 0 ? `Anotações rápidas: ${abertas} em aberto` : "Anotações rápidas"}
+          className="motion-interactive group flex min-h-touch w-full cursor-pointer items-center gap-2.5 rounded-10 border-0 bg-transparent px-2.5 py-1.5 text-left text-[13.5px] font-medium text-admin-nav-text transition-colors hover:bg-admin-nav-icon"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-10 bg-admin-nav-icon text-admin-nav-muted group-hover:text-admin-nav-active-fg">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[17px] w-[17px]">
+              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
+              <path d="M14 3v6h6M8 13h8M8 17h5" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">Anotações</span>
+          {abertas > 0 ? (
+            <span className="flex min-h-[20px] min-w-[20px] items-center justify-center rounded-pill bg-brand-orange px-1.5 text-[11px] font-bold tabular-nums text-white">
+              {abertas > 99 ? "99+" : abertas}
+            </span>
+          ) : null}
+        </button>
+      ) : (
       <button
         type="button"
         onClick={abrir}
@@ -263,12 +290,15 @@ export function NotasRapidas() {
           </span>
         ) : null}
       </button>
+      )}
 
       {aberto ? (
         <div
           role="dialog"
           aria-label="Anotações rápidas"
-          className="motion-popover-in fixed inset-x-2 top-[60px] z-60 overflow-hidden rounded-16 border border-border-shalon bg-surface shadow-[0_18px_50px_rgb(30_24_20/0.2)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-[400px]"
+          className={lateral
+            ? "motion-popover-in fixed bottom-5 left-[calc(var(--shalon-sidebar-w)+12px)] z-60 w-[400px] overflow-hidden rounded-16 border border-border-shalon bg-surface shadow-[0_18px_50px_rgb(30_24_20/0.2)]"
+            : "motion-popover-in fixed inset-x-2 top-[60px] z-60 overflow-hidden rounded-16 border border-border-shalon bg-surface shadow-[0_18px_50px_rgb(30_24_20/0.2)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-[400px]"}
         >
           <div className="border-b border-border-shalon p-3">
             <h2 className="m-0 mb-2 text-[15px] font-bold text-ink">Anotações rápidas</h2>
