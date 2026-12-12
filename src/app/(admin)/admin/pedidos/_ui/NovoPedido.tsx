@@ -15,7 +15,6 @@ import { buscarEnderecoPorCep } from "@/application/checkout/cep";
 import { cotarEntrega } from "@/application/checkout/acoes";
 import type { CotacaoEntrega } from "@/application/checkout/tipos";
 import {
-  ORIGENS_MANUAIS,
   type ClienteNoBalcao,
   type EnderecoSalvo,
   type ItemDoRascunho,
@@ -109,9 +108,6 @@ function explicarLancamento(status: string): string {
   return "O pedido entrou na fila.";
 }
 
-/** Onde o canal usado por último fica guardado, só neste aparelho. */
-const CHAVE_DO_ULTIMO_CANAL = "shalon:novo-pedido:ultimo-canal";
-
 export function NovoPedido({
   formasPorModalidade,
   emModal = false,
@@ -139,20 +135,11 @@ export function NovoPedido({
   const etapa = etapaAtual ?? etapaInterna;
   const mudarEtapa = aoMudarEtapa ?? setEtapaInterna;
 
-  const [origem, setOrigemSimples] = useState<OrigemManual>("whatsapp");
-  // O canal que a balconista usou por último vira o ponto de partida: quem
-  // passa a noite atendendo ligações não escolhe "Telefone" a cada pedido.
-  // Conveniência de quem usa o aparelho (localStorage), sem valor de regra:
-  // qualquer falha do armazenamento deixa o padrão de sempre.
-  function setOrigem(valor: OrigemManual) {
-    setOrigemSimples(valor);
-    try {
-      window.localStorage.setItem(CHAVE_DO_ULTIMO_CANAL, valor);
-    } catch {
-      /* sem armazenamento: o canal só não é lembrado */
-    }
-  }
   const [modalidade, setModalidade] = useState<Modalidade>("delivery");
+  // Sem campo de canal (D-2026-12-19-204): para a operação, telefone, iFood ou
+  // balcão dão no mesmo. O canal gravado sai da modalidade — retirada é
+  // Balcão, entrega é Telefone —, e os dois deixam o WhatsApp opcional.
+  const origem: OrigemManual = modalidade === "pickup" ? "counter" : "phone";
   const [nome, setNome] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
 
@@ -218,21 +205,6 @@ export function NovoPedido({
   const [motivoOutro, setMotivoOutro] = useState("");
   // Taxa combinada do endereço salvo escolhido (D-2026-10-16-145).
   const [taxaCombinada, setTaxaCombinada] = useState<{ valor: number; motivo: string | null } | null>(null);
-
-  useEffect(() => {
-    // Lê depois da montagem (e não no estado inicial) para o HTML do servidor e
-    // o do navegador nascerem iguais.
-    void Promise.resolve().then(() => {
-      try {
-        const guardado = window.localStorage.getItem(CHAVE_DO_ULTIMO_CANAL);
-        if (guardado !== null && ORIGENS_MANUAIS.some((o) => o.valor === guardado)) {
-          setOrigemSimples(guardado as OrigemManual);
-        }
-      } catch {
-        /* sem armazenamento */
-      }
-    });
-  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -480,13 +452,10 @@ export function NovoPedido({
     cidade.trim().length > 1 &&
     /^[A-Za-z]{2}$/.test(uf);
 
-  // O WhatsApp é opcional nos canais Balcão e Telefone, em retirada e em
-  // entrega (D-2026-10-22-156 e D-2026-10-23-157). Digitado pela metade
-  // continua barrando — número errado não vira pedido sem cliente.
-  const telefoneOpcional = origem === "counter" || origem === "phone";
-  const whatsappOk = telefoneOpcional
-    ? whatsappDigitos.length === 0 || whatsappDigitos.length >= 10
-    : whatsappDigitos.length >= 10;
+  // O WhatsApp é opcional em todo pedido do painel, em retirada e em entrega
+  // (D-2026-10-22-156, D-2026-10-23-157 e D-2026-12-19-204). Digitado pela
+  // metade continua barrando — número errado não vira pedido sem cliente.
+  const whatsappOk = whatsappDigitos.length === 0 || whatsappDigitos.length >= 10;
 
   const clienteCompleto =
     nome.trim().length >= 2 &&
@@ -785,24 +754,6 @@ export function NovoPedido({
 
   // Blocos do formulário: os mesmos campos servem ao modal, à página e à
   // tela inteira (D-2026-12-12-198), só arrumados de outro jeito.
-  const campoOrigem = (
-  <>
-  <SelectMenu
-    label="De onde veio este pedido"
-    valor={origem}
-    aoMudar={(valor) => setOrigem(valor as OrigemManual)}
-    hint="Fica registrado no pedido e serve para comparar canais depois."
-    opcoes={ORIGENS_MANUAIS.map((o) => ({ valor: o.valor, texto: o.rotulo }))}
-  />
-
-  {origem === "ifood" ? (
-    <p className="m-0 rounded-10 bg-tw px-3 py-2 text-[12.5px] font-semibold text-twf">
-      Transcrição manual. Não há integração com o iFood, e nenhum status é
-      sincronizado com eles.
-    </p>
-  ) : null}
-    </>
-  );
   const botoesModalidade = (
   <div className="flex gap-2">
     {(["delivery", "pickup"] as const).map((m) => (
@@ -835,14 +786,14 @@ export function NovoPedido({
     <Input
       id={CAMPOS.whatsapp}
       erro={erroDo(CAMPOS.whatsapp)}
-      label={telefoneOpcional ? "WhatsApp (opcional)" : "WhatsApp"}
+      label="WhatsApp (opcional)"
       value={whatsapp}
       onChange={(e) => mudarWhatsapp(e.target.value)}
       inputMode="tel"
       maxLength={24}
       placeholder="(00) 00000-0000"
       hint={
-        telefoneOpcional && whatsappDigitos.length === 0
+        whatsappDigitos.length === 0
           ? modalidade === "delivery"
             ? "Dá para lançar a entrega sem o WhatsApp. Sem ele, o pedido não entra no histórico do cliente, não pode ir para o fiado, o endereço não fica salvo e a equipe não consegue chamar o cliente pelo sistema."
             : "Dá para lançar só com o nome. Sem o WhatsApp, o pedido não entra no histórico do cliente e não pode ir para o fiado."
@@ -1221,11 +1172,11 @@ export function NovoPedido({
     </p>
   ) : null}
 
-  {/* O QUE FALTA, antes de clicar em tom neutro; depois da tentativa,
-      em destaque e com o que fazer. O botão continua clicável: o
-      clique é o que leva até o campo (D-2026-11-19-191). */}
-  {!enviando && pendencias.length > 0 ? (
-    mostrarFaltas ? (
+  {/* O QUE FALTA só aparece depois de clicar em Lançar com algo vazio
+      (D-2026-12-19-204); antes, nada fixo no rodapé. O botão continua
+      clicável: o clique é o que leva até o campo (D-2026-11-19-191). */}
+  {!enviando && pendencias.length > 0 && mostrarFaltas ? (
+    (
       <div role="alert" className="mt-3 rounded-10 bg-td px-3 py-2 text-[13px] text-tdf">
         <p className="m-0 font-semibold">Para lançar, falta:</p>
         <ul className="m-0 mt-1 list-disc pl-5">
@@ -1234,18 +1185,7 @@ export function NovoPedido({
           ))}
         </ul>
       </div>
-    ) : (
-      <p className="m-0 mt-3 text-[12.5px] text-ink-2" role="status">
-        Falta preencher: {pendencias.map((p) => p.curto).join(", ")}.
-      </p>
     )
-  ) : null}
-
-  {/* Opcional que faltou: só avisa, não segura o pedido. */}
-  {telefoneOpcional && whatsappDigitos.length === 0 ? (
-    <p className="m-0 mt-3 rounded-10 bg-tw px-3 py-2 text-[12.5px] text-twf">
-      Sem WhatsApp: o pedido não entra no histórico do cliente e não pode ir para o fiado.
-    </p>
   ) : null}
 
   <button
@@ -1373,10 +1313,6 @@ export function NovoPedido({
                       listaDeItens
                     )}
                   </div>
-                  <fieldset className="m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4">
-                    <legend className="px-1 text-[15px] font-bold text-ink">Canal</legend>
-                    {campoOrigem}
-                  </fieldset>
                   {blocoCliente}
                   {blocoEndereco}
                   {blocoPagamento}
@@ -1493,9 +1429,8 @@ export function NovoPedido({
           ].join(" ")}
         >
         <fieldset className={`m-0 flex flex-col gap-3 rounded-16 border border-border-shalon bg-surface p-4 ${classeDaEtapa("cliente")}`}>
-          <legend className="px-1 text-[15px] font-bold text-ink">Canal e modalidade</legend>
+          <legend className="px-1 text-[15px] font-bold text-ink">Entrega ou retirada</legend>
 
-{campoOrigem}
 {botoesModalidade}        </fieldset>
 
 {blocoCliente}        </div>
@@ -1555,7 +1490,7 @@ export function NovoPedido({
 
     {emModal ? (
       <ResumoDoPedido
-        canal={ORIGENS_MANUAIS.find((o) => o.valor === origem)?.rotulo ?? "Outro"}
+        canal="Painel"
         modalidade={modalidade}
         nome={nome}
         whatsapp={whatsapp}
@@ -1566,7 +1501,7 @@ export function NovoPedido({
         taxa={{ texto: textoDaTaxa, valor: taxaDaTela }}
         forma={forma?.nome ?? null}
         trocoPara={precisaTroco && trocoPara.trim() !== "" ? `R$ ${trocoPara.trim()}` : null}
-        pendencias={pendencias.map((p) => p.curto)}
+        pendencias={mostrarFaltas ? pendencias.map((p) => p.curto) : []}
       />
     ) : null}
     </div>

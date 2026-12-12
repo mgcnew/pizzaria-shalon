@@ -18,7 +18,7 @@ import { Badge } from "@/ui/components";
 import { Cartao, EmptyState, Skeleton } from "@/ui/patterns";
 import { formatBRL } from "@/lib/format";
 import { recorteDeMenorMovimentacao } from "@/domain/analitico/ranking";
-import { rotuloDeModalidade, rotuloDeOrigem } from "@/domain/pedidos/estados";
+import { rotuloDeModalidade } from "@/domain/pedidos/estados";
 import { GraficoDeBarras, GraficoDeColunas, type CorDoGrafico } from "./_ui/Graficos";
 import { CentralDeAtencao } from "./_ui/CentralDeAtencao";
 import { Indicador } from "./_ui/Indicador";
@@ -50,12 +50,28 @@ const COR_DA_FORMA: Record<string, CorDoGrafico> = {
   voucher: "serie-1",
 };
 const COR_DO_CANAL: Record<string, CorDoGrafico> = {
-  shalon_link: "serie-1",
-  counter: "serie-2",
-  whatsapp: "serie-3",
-  phone: "serie-4",
-  ifood: "serie-5",
+  site: "serie-1",
+  painel: "serie-2",
 };
+
+/**
+ * Só dois canais: o cardápio online e o que a equipe lança no painel
+ * (D-2026-12-19-204). O pedido do painel não pergunta mais se veio por
+ * telefone, iFood ou balcão — e os antigos, que perguntavam, somam junto,
+ * para o gráfico não misturar duas classificações.
+ */
+function canaisDoPedido(
+  porOrigem: ResumoAnalitico["atual"]["por_origem"],
+): { origem: string; rotulo: string; pedidos: number; valor: number }[] {
+  const site = { origem: "site", rotulo: "Cardápio online", pedidos: 0, valor: 0 };
+  const painel = { origem: "painel", rotulo: "Lançados no painel", pedidos: 0, valor: 0 };
+  for (const o of porOrigem) {
+    const alvo = o.origem === "shalon_link" ? site : painel;
+    alvo.pedidos += o.pedidos;
+    alvo.valor += o.valor;
+  }
+  return [site, painel].filter((c) => c.pedidos > 0).sort((a, b) => b.pedidos - a.pedidos);
+}
 const COR_DA_MODALIDADE: Record<string, CorDoGrafico> = {
   delivery: "serie-2",
   pickup: "serie-4",
@@ -471,7 +487,7 @@ function QuebrasDoPeriodo({
   chave: ChaveDePeriodo;
 }) {
   const formas = [...medidas.por_forma].sort((a, b) => b.valor - a.valor);
-  const origens = [...medidas.por_origem].sort((a, b) => b.pedidos - a.pedidos);
+  const origens = canaisDoPedido(medidas.por_origem);
   const modalidades = [...medidas.por_modalidade].sort((a, b) => b.pedidos - a.pedidos);
   const totalDePedidos = origens.reduce((t, o) => t + o.pedidos, 0);
   const totalPorModalidade = modalidades.reduce((t, m) => t + m.pedidos, 0);
@@ -501,7 +517,7 @@ function QuebrasDoPeriodo({
         )}
       </Cartao>
 
-      <Cartao titulo="De onde vieram os pedidos" descricao="Pedidos concluídos, por canal." largura="cheio">
+      <Cartao titulo="De onde vieram os pedidos" descricao="Pedidos concluídos: cardápio online ou lançados pela equipe." largura="cheio">
         {origens.length === 0 ? (
           <EmptyState titulo="Nenhum pedido no período" />
         ) : (
@@ -509,7 +525,7 @@ function QuebrasDoPeriodo({
             descricao="Pedidos concluídos por canal"
             itens={origens.map((o) => ({
               chave: o.origem,
-              rotulo: rotuloDeOrigem(o.origem),
+              rotulo: o.rotulo,
               cor: COR_DO_CANAL[o.origem] ?? "neutro",
               subtitulo: formatBRL(o.valor),
               valor: o.pedidos,

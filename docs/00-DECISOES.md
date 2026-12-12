@@ -5873,3 +5873,23 @@ navegação aprovada (CLAUDE.md §7) por decisão explícita do Marcelo.
 **Onde foi formalizada:** `src/application/relatorios/grupos.ts` (com teste),
 `relatorios/page.tsx`, `clientes/_ui/AbasDeClientes.tsx`, `remarketing/page.tsx`,
 `src/ui/navegacao.ts`, `MenuLateralAdmin.tsx` e o Dashboard (`admin/page.tsx`).
+
+## D-2026-12-19-204 — Novo pedido sem campo de canal e rodapé sem pendências fixas
+
+**Pedido (Marcelo, 19/12/2026).** O campo "De onde veio este pedido" era redundante: para
+a operação, entrega por telefone ou iFood dá no mesmo, e balcão também. E o "Falta
+preencher" fixo no rodapé pesava a tela.
+
+1. **Sem campo de canal.** O pedido do painel grava o canal pela modalidade: retirada →
+   `counter` (Balcão), entrega → `phone` (Telefone). Nenhuma mudança no banco: são os
+   valores que já existiam, e os dois já deixavam o WhatsApp opcional
+   (D-2026-10-22-156, D-2026-10-23-157). Consequência aceita: pedido do painel nunca mais
+   é marcado como WhatsApp, iFood ou Outro, e o WhatsApp passa a ser opcional em todo
+   pedido lançado no painel (o aviso fica na dica do próprio campo).
+2. **Dashboard, "De onde vieram os pedidos":** só dois canais — Cardápio online
+   (`shalon_link`) e Lançados no painel (todo o resto, inclusive pedidos antigos).
+3. **Rodapé:** sem "Falta preencher" nem o aviso amarelo de "Sem WhatsApp" fixos. Ao
+   clicar em Lançar com algo vazio, aparece a lista em vermelho e a tela leva ao
+   primeiro campo (D-2026-11-19-191 continua).
+
+**Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx` e `admin/page.tsx`.
