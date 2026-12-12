@@ -5914,3 +5914,12 @@ Itens, Entrega e **Total** (ou "R$ X + entrega" enquanto a taxa não é conhecid
 sendo prévia: o servidor recalcula tudo no lançamento (CLAUDE.md §16).
 
 **Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`.
+
+## D-2026-12-19-207 — Explicação do WhatsApp num "i" ao lado do campo
+
+**Pedido (Marcelo, 19/12/2026).** O texto longo embaixo do WhatsApp no novo pedido sai. A
+explicação fica num ícone "i" ao lado do rótulo e aparece ao passar o mouse, ao tocar ou
+ao chegar pelo teclado; leitor de tela a recebe como descrição do campo. O `Input` ganhou
+a propriedade `info` para isso, reaproveitável em outros campos.
+
+**Onde foi formalizada:** `src/ui/components/Input.tsx` e `pedidos/_ui/NovoPedido.tsx`.

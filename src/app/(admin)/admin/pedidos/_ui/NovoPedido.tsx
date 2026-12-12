@@ -807,13 +807,9 @@ export function NovoPedido({
       inputMode="tel"
       maxLength={24}
       placeholder="(00) 00000-0000"
-      hint={
-        whatsappDigitos.length === 0
-          ? modalidade === "delivery"
-            ? "Dá para lançar a entrega sem o WhatsApp. Sem ele, o pedido não entra no histórico do cliente, não pode ir para o fiado, o endereço não fica salvo e a equipe não consegue chamar o cliente pelo sistema."
-            : "Dá para lançar só com o nome. Sem o WhatsApp, o pedido não entra no histórico do cliente e não pode ir para o fiado."
-          : "Identificador operacional do cliente. Cliente já cadastrado é reconhecido por ele."
-      }
+      // Sem texto fixo embaixo (D-2026-12-19-207): a explicação fica no "i"
+      // ao lado do rótulo, para quem quiser ver.
+      info="Opcional. Sem o WhatsApp, o pedido não entra no histórico do cliente, não pode ir para o fiado e o endereço não fica salvo. Cliente já cadastrado é reconhecido por ele."
     />
     {consultando ? (
       <p className="m-0 text-[12.5px] text-muted" role="status">
