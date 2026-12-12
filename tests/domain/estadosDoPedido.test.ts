@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   descreverEstado,
+  etapaDoQuadro,
   exigeAtencao,
   parado,
   rotuloInterno,
@@ -90,5 +91,19 @@ describe("rótulos internos da operação", () => {
     for (const estado of TODOS) {
       expect(exigeAtencao(estado) && parado(estado)).toBe(false);
     }
+  });
+});
+
+describe("quadro de pedidos (D-2026-12-12-197)", () => {
+  it("cada estado aberto cai na coluna certa", () => {
+    expect(etapaDoQuadro("waiting_store_confirmation")).toBe("aguardando");
+    expect(etapaDoQuadro("waiting_pix_confirmation")).toBe("aguardando");
+    expect(etapaDoQuadro("change_requested_waiting_customer")).toBe("aguardando");
+    expect(etapaDoQuadro("confirmed")).toBe("preparo");
+    expect(etapaDoQuadro("in_production")).toBe("preparo");
+    expect(etapaDoQuadro("ready_for_pickup")).toBe("pronto");
+    expect(etapaDoQuadro("ready_for_delivery")).toBe("pronto");
+    expect(etapaDoQuadro("out_for_delivery")).toBe("entrega");
+    expect(etapaDoQuadro("delivery_failed")).toBe("entrega");
   });
 });

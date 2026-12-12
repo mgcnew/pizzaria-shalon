@@ -263,3 +263,33 @@ export const ESTADOS_EDITAVEIS: readonly string[] = [
   "ready_for_pickup",
   "ready_for_delivery",
 ];
+
+/**
+ * As colunas do quadro de pedidos (D-2026-12-12-197). Cada pedido aberto cai
+ * em exatamente uma; é só apresentação, quem decide a transição é o banco.
+ */
+export type EtapaDoQuadro = "aguardando" | "preparo" | "pronto" | "entrega";
+
+export const ETAPAS_DO_QUADRO: readonly { chave: EtapaDoQuadro; titulo: string; vazio: string }[] = [
+  { chave: "aguardando", titulo: "Aguardando confirmação", vazio: "Nenhum pedido para confirmar." },
+  { chave: "preparo", titulo: "Em preparo", vazio: "Nada em preparo agora." },
+  { chave: "pronto", titulo: "Pronto", vazio: "Nenhum pedido pronto esperando." },
+  { chave: "entrega", titulo: "Em entrega", vazio: "Nenhuma entrega na rua." },
+];
+
+export function etapaDoQuadro(estado: string): EtapaDoQuadro {
+  switch (estado) {
+    case "confirmed":
+    case "in_production":
+      return "preparo";
+    case "ready_for_pickup":
+    case "ready_for_delivery":
+      return "pronto";
+    case "out_for_delivery":
+    case "delivery_failed":
+      return "entrega";
+    default:
+      // Pix, aprovação de entrega, confirmação e alteração esperando o cliente.
+      return "aguardando";
+  }
+}

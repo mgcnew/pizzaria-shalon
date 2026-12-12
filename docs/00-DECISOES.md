@@ -5741,3 +5741,20 @@ sem o sino.
 
 **Onde foi formalizada:** `src/app/(admin)/layout.tsx` e
 `src/ui/notificacoes/CentralDeNotificacoes.tsx`, que substitui `SinoNotificacoesAdmin.tsx`.
+
+---
+
+## D-2026-12-12-197 — Novo visual do painel, etapa 2: pedidos em quadro
+
+**Decisão (Marcelo, 12/12/2026; parte do plano D-196).** A fila de pedidos em aberto passa a
+abrir como **quadro**, com quatro colunas por etapa: Aguardando confirmação (Pix, aprovação
+de entrega, confirmação e alteração esperando o cliente), Em preparo, Pronto e Em entrega
+(inclusive entrega que falhou). O mais antigo fica em cima. O cartão continua o mesmo, com
+a ação principal e "Mais opções". A **tabela** de antes continua como opção ("Quadro |
+Tabela"), lembrada no aparelho. Os filtros passam a ser **Todos, Balcão e Delivery**, por
+como o cliente recebe (Balcão = retirada), com contagem; a busca continua. No celular o
+quadro mostra uma etapa por vez, escolhida em abas com a contagem. Sem mesas e sem tela de
+cozinha. É só apresentação: transições continuam pelo banco.
+
+**Onde foi formalizada:** `etapaDoQuadro` em `src/domain/pedidos/estados.ts` (com teste) e
+`CentralDePedidos.tsx`.

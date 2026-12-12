@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { carregarClienteRealtime } from "@/infrastructure/supabase/realtimeSobDemanda";
-import { exigeAtencao, parado } from "@/domain/pedidos/estados";
+import { ETAPAS_DO_QUADRO, etapaDoQuadro, exigeAtencao, parado, type EtapaDoQuadro } from "@/domain/pedidos/estados";
 import type { PedidoNaFila } from "@/application/pedidos/tipos";
 import { CampoDeBuscaDePedidos } from "./CampoDeBuscaDePedidos";
 import { CartaoPedido } from "./CartaoPedido";
@@ -42,6 +42,11 @@ import type { PedidoAReceber } from "@/application/pdv/tipos";
  */
 type ChaveDoGrupo = "decidir" | "parados" | "andamento";
 
+/** Filtro por como o cliente recebe (D-2026-12-12-197). Balcão = retirada. */
+type Modalidade = "todos" | "pickup" | "delivery";
+type Visao = "quadro" | "tabela";
+const CHAVE_VISAO = "shalon-pedidos-visao";
+
 type GrupoDaFila = {
   chave: ChaveDoGrupo;
   titulo: string;
@@ -55,7 +60,7 @@ type GrupoDaFila = {
  * com pedido ganha a contagem em destaque: é o único grupo que é decisão de
  * agora. O destaque é a cor E o número, nunca só a cor (CLAUDE.md §38).
  */
-function ChipDoGrupo({
+function ChipDoFiltro({
   ativo,
   aoEscolher,
   quantidade,
@@ -132,7 +137,29 @@ export function CentralDePedidos({
    * fila recarrega por Realtime várias vezes por minuto, e `router.refresh()`
    * preserva este estado; ir parar na URL faria cada tecla virar navegação.
    */
-  const [grupoAtivo, setGrupoAtivo] = useState<ChaveDoGrupo | "todos">("todos");
+  const [modalidade, setModalidade] = useState<Modalidade>("todos");
+  // Quadro é o padrão; a tabela continua para quem prefere. Fica neste aparelho.
+  const [visao, setVisao] = useState<Visao>("quadro");
+  // No celular o quadro mostra uma coluna por vez.
+  const [etapaNoCelular, setEtapaNoCelular] = useState<EtapaDoQuadro | null>(null);
+  useEffect(() => {
+    try {
+      // Lido depois de montar: no servidor não há localStorage, e ler no
+      // primeiro render faria o HTML do servidor divergir do do navegador.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem(CHAVE_VISAO) === "tabela") setVisao("tabela");
+    } catch {
+      // Sem armazenamento, segue o quadro.
+    }
+  }, []);
+  function escolherVisao(v: Visao) {
+    setVisao(v);
+    try {
+      localStorage.setItem(CHAVE_VISAO, v);
+    } catch {
+      // Vale até fechar a aba.
+    }
+  }
   const [busca, setBusca] = useState("");
   /**
    * O pedido em cobrança e a chave da tentativa, criados JUNTOS no clique.
@@ -236,7 +263,13 @@ export function CentralDePedidos({
    *
    * Cada pedido cai em exatamente um (testado em estadosDoPedido.test.ts).
    */
-  const encontrados = filtrarPedidosPorBusca(pedidos, busca);
+  const daModalidade =
+    modalidade === "todos" ? pedidos : pedidos.filter((p) => p.modalidade === modalidade);
+  const encontrados = filtrarPedidosPorBusca(daModalidade, busca);
+  const contar = (m: Modalidade) =>
+    filtrarPedidosPorBusca(m === "todos" ? pedidos : pedidos.filter((p) => p.modalidade === m), busca).length;
+
+  // TABELA: os mesmos três grupos de antes (D-2026-11-19-188).
   const todosOsGrupos: GrupoDaFila[] = [
     {
       chave: "decidir",
@@ -261,26 +294,34 @@ export function CentralDePedidos({
       lista: encontrados.filter((p) => !exigeAtencao(p.status) && !parado(p.status)).sort(porIdade),
     },
   ];
-  // "Todos" mostra os grupos com pedido; um filtro mostra só o escolhido.
-  const grupos =
-    grupoAtivo === "todos"
-      ? todosOsGrupos.filter((g) => g.lista.length > 0)
-      : todosOsGrupos.filter((g) => g.chave === grupoAtivo);
-  const grupoEscolhido = todosOsGrupos.find((g) => g.chave === grupoAtivo) ?? null;
+  const grupos = todosOsGrupos.filter((g) => g.lista.length > 0);
+
+  // QUADRO: uma coluna por etapa, o mais antigo em cima.
+  const colunas = ETAPAS_DO_QUADRO.map((e) => ({
+    ...e,
+    lista: encontrados.filter((p) => etapaDoQuadro(p.status) === e.chave).sort(porIdade),
+  }));
+  const colunaNoCelular =
+    colunas.find((c) => c.chave === etapaNoCelular) ??
+    colunas.find((c) => c.lista.length > 0) ??
+    colunas[0]!;
   const termo = busca.trim();
+
+  const cartao = (p: PedidoNaFila) => (
+    <CartaoPedido
+      key={p.id}
+      pedido={p}
+      hora={hora[p.id] ?? ""}
+      espera={espera[p.id] ?? ""}
+      // Na rua, o pagamento é lançado na volta do motoboy.
+      cobravel={podeReceber && !p.motoboy ? (cobraveis[p.id] ?? null) : null}
+      aoCobrar={abrirCobranca}
+    />
+  );
 
   return (
     <ProvedorDeOperacaoEmVoo aoMudar={aoMudarOperacoes}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="m-0 text-[13px] text-muted">
-            {conectado
-              ? "Atualizando em tempo real."
-              : "Reconectando… a lista pode estar alguns segundos atrasada."}
-          </p>
-
-        </div>
-
         {filtro ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-12 border border-twb bg-tw px-3 py-2 text-[13.5px] text-twf">
             <span>
@@ -303,101 +344,172 @@ export function CentralDePedidos({
                 : "Os pedidos aparecem aqui assim que chegam."}
             </p>
           </div>
-        ) : null}
-
-        {pedidos.length > 0 ? (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* FILTROS COM CONTAGEM (D-2026-11-19-188). No celular os grupos
-                ficam um embaixo do outro, e achar "Parados" era rolar a fila
-                inteira. A contagem já responde "tem algo para mim?" sem
-                abrir nada. Rolam de lado em vez de quebrar linha, para a
-                fila começar sempre na mesma altura. */}
-            <div
-              role="group"
-              aria-label="Mostrar pedidos"
-              className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
-            >
-              <ChipDoGrupo
-                ativo={grupoAtivo === "todos"}
-                aoEscolher={() => setGrupoAtivo("todos")}
-                quantidade={encontrados.length}
+        ) : (
+          <>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div
+                role="group"
+                aria-label="Mostrar pedidos"
+                className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
               >
-                Todos
-              </ChipDoGrupo>
-              {todosOsGrupos.map((g) => (
-                <ChipDoGrupo
-                  key={g.chave}
-                  ativo={grupoAtivo === g.chave}
-                  aoEscolher={() => setGrupoAtivo(g.chave)}
-                  quantidade={g.lista.length}
-                  urgente={g.chave === "decidir"}
+                {(
+                  [
+                    ["todos", "Todos"],
+                    ["pickup", "Balcão"],
+                    ["delivery", "Delivery"],
+                  ] as const
+                ).map(([valor, rotulo]) => (
+                  <ChipDoFiltro
+                    key={valor}
+                    ativo={modalidade === valor}
+                    aoEscolher={() => setModalidade(valor)}
+                    quantidade={contar(valor)}
+                  >
+                    {rotulo}
+                  </ChipDoFiltro>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1 lg:w-[260px] lg:flex-none">
+                  <CampoDeBuscaDePedidos id="busca-fila" valor={busca} aoMudar={setBusca} />
+                </div>
+                <div
+                  role="group"
+                  aria-label="Como mostrar"
+                  className="flex rounded-12 border border-border-shalon bg-elev p-1"
                 >
-                  {g.titulo}
-                </ChipDoGrupo>
-              ))}
+                  {(
+                    [
+                      ["quadro", "Quadro"],
+                      ["tabela", "Tabela"],
+                    ] as const
+                  ).map(([valor, rotulo]) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      aria-pressed={visao === valor}
+                      onClick={() => escolherVisao(valor)}
+                      className={[
+                        "min-h-[38px] cursor-pointer rounded-10 border-0 px-3.5 text-[13px] font-semibold transition-colors",
+                        visao === valor ? "bg-surface text-ink shadow-sm" : "bg-transparent text-ink-2 hover:text-ink",
+                      ].join(" ")}
+                    >
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            <CampoDeBuscaDePedidos id="busca-fila" valor={busca} aoMudar={setBusca} />
-          </div>
-        ) : null}
 
-        {pedidos.length > 0 && grupos.every((g) => g.lista.length === 0) ? (
-          <div className="rounded-18 border border-dashed border-border-shalon bg-elev px-5 py-[44px] text-center">
-            <p className="m-0 font-display text-[19px] font-bold text-ink">
-              {termo
-                ? `Nenhum pedido com “${termo}”`
-                : `Nenhum pedido em “${grupoEscolhido?.titulo ?? ""}” agora`}
+            <p className="m-0 -mt-1 text-[12.5px] text-muted">
+              {conectado
+                ? "Atualizando em tempo real. Toque na ação do cartão para passar o pedido para a próxima etapa."
+                : "Reconectando… a lista pode estar alguns segundos atrasada."}
             </p>
-            <p className="m-0 mt-1 text-[14px] text-ink-2">
-              {termo
-                ? "Confira o número ou tente parte do nome do cliente."
-                : "Quando algum chegar aqui, ele aparece na hora."}
-            </p>
-            <button
-              type="button"
-              onClick={() => (termo ? setBusca("") : setGrupoAtivo("todos"))}
-              className="mt-3 inline-flex min-h-touch cursor-pointer items-center rounded-11 border-[1.5px] border-border-shalon bg-surface px-[14px] text-[13.5px] font-semibold text-ink hover:border-brand-orange"
-            >
-              {termo ? "Limpar busca" : "Ver todos"}
-            </button>
-          </div>
-        ) : null}
 
-        {grupos.filter((g) => g.lista.length > 0).map((g) => (
-          <section key={g.chave} aria-labelledby={`grupo-${g.chave}`}>
-            <h2
-              id={`grupo-${g.chave}`}
-              className="m-0 mb-2 text-[14px] font-bold uppercase tracking-wide text-ink-2"
-            >
-              {g.titulo} ({g.lista.length})
-            </h2>
-            {g.legenda ? <p className="m-0 mb-2 text-[13px] text-muted">{g.legenda}</p> : null}
-            <TabelaPedidos
-              pedidos={g.lista}
-              hora={hora}
-              espera={espera}
-              modo="aberto"
-              rotulo={g.rotulo}
-              cobraveis={cobraveis}
-              podeReceber={podeReceber}
-              aoCobrar={abrirCobranca}
-            />
-            {/* Abaixo de `lg` o cartão volta: nove colunas num celular seria
-              trocar o §38 por conveniência de desktop. */}
-            <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] lg:hidden">
-              {g.lista.map((p) => (
-                <CartaoPedido
-                  key={p.id}
-                  pedido={p}
-                  hora={hora[p.id] ?? ""}
-                  espera={espera[p.id] ?? ""}
-                  // Na rua, o pagamento é lançado na volta do motoboy.
-                  cobravel={podeReceber && !p.motoboy ? (cobraveis[p.id] ?? null) : null}
-                  aoCobrar={abrirCobranca}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
+            {termo && encontrados.length === 0 ? (
+              <div className="rounded-18 border border-dashed border-border-shalon bg-elev px-5 py-[36px] text-center">
+                <p className="m-0 font-display text-[18px] font-bold text-ink">Nenhum pedido com “{termo}”</p>
+                <button
+                  type="button"
+                  onClick={() => setBusca("")}
+                  className="mt-3 inline-flex min-h-touch cursor-pointer items-center rounded-11 border-[1.5px] border-border-shalon bg-surface px-[14px] text-[13.5px] font-semibold text-ink hover:border-brand-orange"
+                >
+                  Limpar busca
+                </button>
+              </div>
+            ) : visao === "quadro" ? (
+              <>
+                {/* Celular: uma coluna por vez, escolhida nas abas. */}
+                <div role="tablist" aria-label="Etapas" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:hidden">
+                  {colunas.map((c) => {
+                    const ativa = c.chave === colunaNoCelular.chave;
+                    return (
+                      <button
+                        key={c.chave}
+                        type="button"
+                        role="tab"
+                        aria-selected={ativa}
+                        onClick={() => setEtapaNoCelular(c.chave)}
+                        className={[
+                          "inline-flex min-h-touch shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill border-[1.5px] px-3 text-[13px] font-semibold",
+                          ativa ? "border-brand-red bg-td text-tdf" : "border-border-shalon bg-surface text-ink-2",
+                        ].join(" ")}
+                      >
+                        {c.titulo}
+                        <span className="tabular-nums">{c.lista.length}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-col gap-3 lg:hidden">
+                  {colunaNoCelular.lista.length === 0 ? (
+                    <p className="m-0 rounded-14 border border-dashed border-border-shalon px-4 py-6 text-center text-[13.5px] text-muted">
+                      {colunaNoCelular.vazio}
+                    </p>
+                  ) : (
+                    colunaNoCelular.lista.map(cartao)
+                  )}
+                </div>
+
+                {/* Computador: as quatro colunas lado a lado. */}
+                <div className="hidden items-start gap-3 lg:grid lg:grid-cols-4">
+                  {colunas.map((c) => (
+                    <section key={c.chave} aria-labelledby={`etapa-${c.chave}`} className="flex min-w-0 flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        <h2
+                          id={`etapa-${c.chave}`}
+                          className={[
+                            "m-0 inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-[13px] font-bold",
+                            c.chave === "aguardando" && c.lista.length > 0 ? "bg-tw text-twf" : "bg-elev text-ink-2",
+                          ].join(" ")}
+                        >
+                          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
+                          {c.titulo}
+                        </h2>
+                        <span className="text-[13px] font-semibold tabular-nums text-muted">{c.lista.length}</span>
+                      </div>
+                      {c.lista.length === 0 ? (
+                        <p className="m-0 rounded-14 border border-dashed border-border-shalon px-3 py-5 text-center text-[13px] text-muted">
+                          {c.vazio}
+                        </p>
+                      ) : (
+                        c.lista.map(cartao)
+                      )}
+                    </section>
+                  ))}
+                </div>
+              </>
+            ) : (
+              grupos.map((g) => (
+                <section key={g.chave} aria-labelledby={`grupo-${g.chave}`}>
+                  <h2
+                    id={`grupo-${g.chave}`}
+                    className="m-0 mb-2 text-[14px] font-bold uppercase tracking-wide text-ink-2"
+                  >
+                    {g.titulo} ({g.lista.length})
+                  </h2>
+                  {g.legenda ? <p className="m-0 mb-2 text-[13px] text-muted">{g.legenda}</p> : null}
+                  <TabelaPedidos
+                    pedidos={g.lista}
+                    hora={hora}
+                    espera={espera}
+                    modo="aberto"
+                    rotulo={g.rotulo}
+                    cobraveis={cobraveis}
+                    podeReceber={podeReceber}
+                    aoCobrar={abrirCobranca}
+                  />
+                  {/* Abaixo de `lg` o cartão volta: nove colunas num celular seria
+                    trocar o §38 por conveniência de desktop. */}
+                  <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))] lg:hidden">
+                    {g.lista.map(cartao)}
+                  </div>
+                </section>
+              ))
+            )}
+          </>
+        )}
 
         {/*
          * A GAVETA VIVE FORA DAS LINHAS, e isso é deliberado: montada dentro da
