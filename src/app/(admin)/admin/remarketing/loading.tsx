@@ -12,7 +12,7 @@ import {
 export default function Loading() {
   return (
     <TelaCarregando nome="o remarketing">
-      <CabecalhoCarregando titulo="Remarketing" />
+      <CabecalhoCarregando titulo="Clientes" />
       <CartaoCarregando titulo={false}>
         <div className="flex flex-wrap items-center gap-2">
           <Skeleton className="h-3 w-24" />

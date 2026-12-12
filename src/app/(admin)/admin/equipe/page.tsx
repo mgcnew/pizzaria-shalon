@@ -15,7 +15,7 @@ import { obterCaixa } from "@/application/caixa/consultas";
 import { obterPresencaDoMes } from "@/application/entregas/consultas";
 import { PainelDaEquipe } from "./_ui/PainelDaEquipe";
 
-export const metadata: Metadata = { title: "Funcionários / Equipe" };
+export const metadata: Metadata = { title: "Equipe" };
 
 /**
  * /admin/equipe
@@ -102,7 +102,7 @@ export default async function Page({
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="m-0 font-display text-[24px] font-bold text-ink">Funcionários / Equipe</h1>
+        <h1 className="m-0 font-display text-[24px] font-bold text-ink">Equipe</h1>
         <p className="m-0 mt-1 text-[13.5px] text-muted">
           Cortesia, consumo e perda saem do estoque — nunca do faturamento.
         </p>

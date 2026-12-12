@@ -5843,3 +5843,33 @@ Altera tokens aprovados (CLAUDE.md §7 e §44-A.2) por decisão explícita do Ma
 
 **Onde foi formalizada:** `src/ui/tokens/tokens.css` e `theme.css`, `data-painel` em
 `src/app/(admin)/layout.tsx`, `MenuLateralAdmin.tsx` e os estados selecionados.
+
+## D-2026-12-19-203 — Menos telas para quem está começando: relatórios por assunto e Remarketing dentro de Clientes
+
+**Pedido (Marcelo, 19/12/2026).** Procurar redundância entre as telas e juntar o que der
+("vendas por dia, por produto, categoria…"), para o painel não assustar quem nunca usou.
+Proposta aprovada por inteiro:
+
+1. **Relatórios por assunto.** Os 10 relatórios lado a lado viram 4 assuntos — Vendas
+   (por dia, por produto, por categoria, pedido a pedido), Dinheiro (por forma de
+   pagamento, sessões de caixa), Clientes (clientes, contatos para chamar de volta) e
+   Operação (entregas por motoboy, cortesias/consumo/perdas). Dentro do assunto, uma
+   segunda fileira "Ver" escolhe o jeito. Só agrupa: cada visão é o mesmo relatório do
+   banco, com o mesmo `tipo` na URL, na exportação e na permissão; grupo sem visão
+   liberada some, e tipo novo sem grupo aparece sozinho no fim.
+2. **Remarketing vira a aba "Chamar de volta" de Clientes** e sai do menu. Rota
+   (`/admin/remarketing`) e permissões (`customers.view`, `remarketing.view`) continuam
+   separadas; cada aba só aparece para quem pode abri-la, e quem só tem remarketing
+   entra por Clientes direto nela.
+3. **Menu com nomes curtos:** "Entradas / Despesas" → "Despesas"; "Funcionários / Equipe"
+   → "Equipe". As seções (Operação, Cardápio e clientes, Gestão) continuam.
+4. **Dashboard resume, relatório detalha:** "Mais vendidos", "Como o cliente pagou",
+   "Saiu da cozinha sem ser venda" e "Venda por dia da semana" ganham "Ver detalhes",
+   que abre o relatório correspondente no mesmo período.
+
+Não mudam: Caixa (tela cheia de venda), as abas de Produtos e as de Equipe. Altera
+navegação aprovada (CLAUDE.md §7) por decisão explícita do Marcelo.
+
+**Onde foi formalizada:** `src/application/relatorios/grupos.ts` (com teste),
+`relatorios/page.tsx`, `clientes/_ui/AbasDeClientes.tsx`, `remarketing/page.tsx`,
+`src/ui/navegacao.ts`, `MenuLateralAdmin.tsx` e o Dashboard (`admin/page.tsx`).

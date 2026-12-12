@@ -1,7 +1,7 @@
 /**
  * Mapa de navegação.
  *
- * Os 11 módulos administrativos e as rotas públicas vêm de
+ * Os módulos administrativos e as rotas públicas vêm de
  * 05-PLANO-IMPLEMENTACAO.md §5.2 e do design aprovado. Aqui existe apenas o
  * mapa de rotas — nenhuma permissão, nenhum badge de contagem e nenhuma regra
  * de visibilidade, que dependem de RBAC (Fase 2).
@@ -18,9 +18,10 @@ export const MENU_ADMIN: readonly ItemNav[] = [
   { nome: "Entregas", href: "/admin/entregas" },
   { nome: "Produtos", href: "/admin/produtos" },
   { nome: "Clientes", href: "/admin/clientes" },
-  { nome: "Remarketing", href: "/admin/remarketing" },
-  { nome: "Entradas / Despesas", href: "/admin/financeiro" },
-  { nome: "Funcionários / Equipe", href: "/admin/equipe" },
+  // Remarketing virou a aba "Chamar de volta" de Clientes; a rota e a
+  // permissão continuam as mesmas (D-2026-12-19-203).
+  { nome: "Despesas", href: "/admin/financeiro" },
+  { nome: "Equipe", href: "/admin/equipe" },
   { nome: "Relatórios", href: "/admin/relatorios" },
   { nome: "Configurações", href: "/admin/configuracoes" },
 ] as const;

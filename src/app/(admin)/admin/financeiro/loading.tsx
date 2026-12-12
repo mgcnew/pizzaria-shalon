@@ -7,11 +7,11 @@ import {
   TelaCarregando,
 } from "../_ui/Esqueletos";
 
-/** Skeleton de Entradas / Despesas: abas, novo lançamento e histórico. */
+/** Skeleton de Despesas: abas, novo lançamento e histórico. */
 export default function Loading() {
   return (
     <TelaCarregando nome="o financeiro">
-      <CabecalhoCarregando titulo="Entradas / Despesas" subtitulo={2} />
+      <CabecalhoCarregando titulo="Despesas" subtitulo={2} />
       <div className="flex flex-col gap-4">
         <PilulasCarregando quantidade={2} forma="chip" className="flex flex-wrap gap-2" />
         <CartaoCarregando descricao className="max-w-[620px]">

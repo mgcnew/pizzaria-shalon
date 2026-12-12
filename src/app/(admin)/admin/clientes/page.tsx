@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { obterSessaoInterna, podeNaUI } from "@/application/auth/sessao";
 import { listarClientes } from "@/application/clientes/consultas";
 import type { Cadencia as ValorDeCadencia, FiltrosDeClientes as Filtros } from "@/application/clientes/tipos";
 import { Cartao, EmptyState } from "@/ui/patterns";
 import { formatBRL } from "@/lib/format";
+import { AbasDeClientes } from "./_ui/AbasDeClientes";
 import { CadenciaDiscreta } from "./_ui/Cadencia";
 import { FiltrosDeClientes } from "./_ui/FiltrosDeClientes";
 import { TelefoneCopiavel } from "./_ui/TelefoneCopiavel";
@@ -58,7 +60,7 @@ export default async function Page({
     deslocamento: (paginaAtual - 1) * POR_PAGINA,
   };
 
-  const lista = await listarClientes(filtros);
+  const [lista, sessao] = await Promise.all([listarClientes(filtros), obterSessaoInterna()]);
   const totalDePaginas = Math.max(1, Math.ceil(lista.total_filtrado / POR_PAGINA));
   const primeiro = lista.clientes.length === 0 ? 0 : (paginaAtual - 1) * POR_PAGINA + 1;
   const ultimo = (paginaAtual - 1) * POR_PAGINA + lista.clientes.length;
@@ -133,6 +135,12 @@ export default async function Page({
           </Link>
         ) : null}
       </header>
+
+      <AbasDeClientes
+        atual="clientes"
+        verClientes
+        verRemarketing={podeNaUI(sessao, "remarketing.view")}
+      />
 
       <Cartao
         titulo={`${lista.total_filtrado} ${lista.total_filtrado === 1 ? "cliente" : "clientes"}`}

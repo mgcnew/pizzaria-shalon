@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IndicadorDeNavegacao } from "@/ui/components/IndicadorDeNavegacao";
 import { Suspense } from "react";
 import {
   obterCentralDeAtencao,
@@ -61,6 +62,23 @@ const COR_DA_MODALIDADE: Record<string, CorDoGrafico> = {
 };
 
 /** "12 pedidos" / "1 pedido". */
+/**
+ * Atalho do cartão para o mesmo número linha a linha, já no relatório e no
+ * período certos (D-2026-12-19-203): o painel resume, o relatório detalha.
+ */
+function VerDetalhes({ tipo, chave }: { tipo: string; chave: ChaveDePeriodo }) {
+  return (
+    <Link
+      href={`/admin/relatorios?tipo=${tipo}&periodo=${chave}`}
+      className="motion-interactive relative inline-flex min-h-touch shrink-0 items-center gap-1 rounded-10 px-2 text-[12.5px] font-semibold text-ink-2 no-underline transition-colors hover:bg-elev hover:text-ink"
+    >
+      Ver detalhes
+      <span aria-hidden="true">→</span>
+      <IndicadorDeNavegacao forma="traco" tom="marca" />
+    </Link>
+  );
+}
+
 function pedidos(n: number): string {
   return `${n} ${n === 1 ? "pedido" : "pedidos"}`;
 }
@@ -158,11 +176,11 @@ export default async function Page({
       </Suspense>
 
       <Suspense key={`ranking-${chave}`} fallback={<RankingCarregando />}>
-        <BlocoDoRanking ranking={ranking} />
+        <BlocoDoRanking ranking={ranking} chave={chave} />
       </Suspense>
 
       <Suspense key={`movimento-${chave}`} fallback={<MovimentoCarregando />}>
-        <BlocoDoMovimento movimento={movimento} />
+        <BlocoDoMovimento movimento={movimento} chave={chave} />
       </Suspense>
 
       <p className="text-[12.5px] text-muted">
@@ -280,7 +298,7 @@ async function BlocoDoResumo({
           </div>
         </Cartao>
 
-        <QuebrasDoPeriodo medidas={resumo.atual} />
+        <QuebrasDoPeriodo medidas={resumo.atual} chave={chave} />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Cartao titulo="Pedidos que não viraram venda" largura="cheio">
@@ -313,6 +331,7 @@ async function BlocoDoResumo({
             titulo="Saiu da cozinha sem ser venda"
             descricao="Cortesia, consumo interno e perda. Não é receita; o valor é de referência."
             largura="cheio"
+            acao={<VerDetalhes tipo="movimentos_internos" chave={chave} />}
           >
             {resumo.internos.length === 0 ? (
               <EmptyState titulo="Nenhum movimento interno no período" />
@@ -343,7 +362,13 @@ async function BlocoDoResumo({
     );
 }
 
-async function BlocoDoRanking({ ranking: consulta }: { ranking: Promise<RankingDeProdutos | null> }) {
+async function BlocoDoRanking({
+  ranking: consulta,
+  chave,
+}: {
+  ranking: Promise<RankingDeProdutos | null>;
+  chave: ChaveDePeriodo;
+}) {
   const ranking = await consulta;
   // Só quem vendeu: o ranking traz o catálogo inteiro, inclusive com zero, e
   // um gráfico de "mais vendidos" cheio de R$ 0,00 não diz nada.
@@ -357,7 +382,11 @@ async function BlocoDoRanking({ ranking: consulta }: { ranking: Promise<RankingD
   );
     return ranking ? (
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Cartao titulo="Mais vendidos no período" largura="cheio">
+        <Cartao
+          titulo="Mais vendidos no período"
+          largura="cheio"
+          acao={<VerDetalhes tipo="vendas_por_produto" chave={chave} />}
+        >
           {maisVendidos.length === 0 ? (
             <EmptyState titulo="Nenhuma venda no período" />
           ) : (
@@ -434,7 +463,13 @@ function horasDoTurno(faixas: { hora: number; pedidos: number; valor: number }[]
  * As três quebras do período que já vinham do servidor e não apareciam:
  * como pagaram, de onde veio o pedido e entrega × retirada.
  */
-function QuebrasDoPeriodo({ medidas }: { medidas: ResumoAnalitico["atual"] }) {
+function QuebrasDoPeriodo({
+  medidas,
+  chave,
+}: {
+  medidas: ResumoAnalitico["atual"];
+  chave: ChaveDePeriodo;
+}) {
   const formas = [...medidas.por_forma].sort((a, b) => b.valor - a.valor);
   const origens = [...medidas.por_origem].sort((a, b) => b.pedidos - a.pedidos);
   const modalidades = [...medidas.por_modalidade].sort((a, b) => b.pedidos - a.pedidos);
@@ -443,7 +478,12 @@ function QuebrasDoPeriodo({ medidas }: { medidas: ResumoAnalitico["atual"] }) {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-      <Cartao titulo="Como o cliente pagou" descricao="Pagamentos confirmados no período." largura="cheio">
+      <Cartao
+        titulo="Como o cliente pagou"
+        descricao="Pagamentos confirmados no período."
+        largura="cheio"
+        acao={<VerDetalhes tipo="formas_de_pagamento" chave={chave} />}
+      >
         {formas.length === 0 ? (
           <EmptyState titulo="Nenhum pagamento no período" />
         ) : (
@@ -504,8 +544,10 @@ function QuebrasDoPeriodo({ medidas }: { medidas: ResumoAnalitico["atual"] }) {
 
 async function BlocoDoMovimento({
   movimento: consulta,
+  chave,
 }: {
   movimento: Promise<MovimentoDoPeriodo | null>;
+  chave: ChaveDePeriodo;
 }) {
   const movimento = await consulta;
   const porDia = new Map((movimento?.por_dia_da_semana ?? []).map((d) => [d.dia_semana, d]));
@@ -518,6 +560,7 @@ async function BlocoDoMovimento({
           titulo="Venda por dia da semana"
           descricao="Soma do período. Toque ou passe o mouse numa coluna para ver os pedidos."
           largura="cheio"
+          acao={<VerDetalhes tipo="vendas_por_dia" chave={chave} />}
         >
           {!temDia ? (
             <EmptyState titulo="Sem movimento no período" />

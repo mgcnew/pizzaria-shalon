@@ -8,9 +8,10 @@ import {
   obterRelatorio,
 } from "@/application/remarketing/consultas";
 import { Cartao } from "@/ui/patterns";
+import { AbasDeClientes } from "../clientes/_ui/AbasDeClientes";
 import { PainelDeRemarketing } from "./_ui/PainelDeRemarketing";
 
-export const metadata: Metadata = { title: "Remarketing" };
+export const metadata: Metadata = { title: "Chamar de volta" };
 
 const AUSENCIAS = [15, 30, 60, 90];
 
@@ -49,11 +50,18 @@ export default async function Page({
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="m-0 font-display text-[24px] font-bold text-ink">Remarketing</h1>
+        <h1 className="m-0 font-display text-[24px] font-bold text-ink">Clientes</h1>
         <p className="m-0 mt-1 text-[13.5px] text-muted">
           Quem sumiu, a mensagem pronta e o registro do que aconteceu. Quem fala é você.
         </p>
       </header>
+
+      {/* Remarketing virou a aba "Chamar de volta" de Clientes (D-2026-12-19-203). */}
+      <AbasDeClientes
+        atual="remarketing"
+        verClientes={podeNaUI(sessao, "customers.view")}
+        verRemarketing
+      />
 
       <Cartao largura="cheio">
         <div className="flex flex-wrap items-center gap-2">

@@ -17,7 +17,7 @@ const GRUPOS = [
   },
   {
     titulo: "Cardápio e clientes",
-    rotas: ["/admin/produtos", "/admin/clientes", "/admin/remarketing"],
+    rotas: ["/admin/produtos", "/admin/clientes"],
   },
   {
     titulo: "Gestão",
@@ -93,15 +93,6 @@ export function IconeMenu({ href }: { href: string }) {
     );
   }
 
-  if (href === "/admin/remarketing") {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={classe}>
-        <path d="M4 10v4h4l8 4V6l-8 4H4Zm4 4 1.5 5h3L11 15" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-        <path d="M19 9a4.5 4.5 0 0 1 0 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      </svg>
-    );
-  }
-
   if (href === "/admin/relatorios") {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={classe}>
@@ -145,11 +136,23 @@ export function MenuLateralAdmin({
             {grupo.titulo}
           </p>
           <div className="flex flex-col gap-0.5 [@media(max-height:720px)]:gap-0">
-            {itens.map((item) => {
+            {itens.map((original) => {
+              // "Chamar de volta" (/admin/remarketing) é uma aba de Clientes:
+              // acende Clientes, e quem só pode ver o remarketing entra por ele
+              // em vez de ver Clientes bloqueado (D-2026-12-19-203).
+              const item =
+                original.href === "/admin/clientes" &&
+                permissoes &&
+                rotaBloqueada(original.href, permissoes) &&
+                !rotaBloqueada("/admin/remarketing", permissoes)
+                  ? { ...original, href: "/admin/remarketing" }
+                  : original;
               const ativo =
                 item.href === "/admin"
                   ? pathname === item.href
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  : pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`) ||
+                    (original.href === "/admin/clientes" && pathname.startsWith("/admin/remarketing"));
 
               if (permissoes && rotaBloqueada(item.href, permissoes)) {
                 return (

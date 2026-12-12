@@ -4,7 +4,7 @@ import { listarCategorias, listarLancamentos, obterCaixa } from "@/application/c
 import { listarFormasPagamento } from "@/application/configuracoes/consultas";
 import { PainelFinanceiro } from "./_ui/PainelFinanceiro";
 
-export const metadata: Metadata = { title: "Entradas / Despesas" };
+export const metadata: Metadata = { title: "Despesas" };
 
 /**
  * /admin/financeiro
@@ -27,10 +27,9 @@ export default async function Page() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="m-0 font-display text-[24px] font-bold text-ink">Entradas / Despesas</h1>
+        <h1 className="m-0 font-display text-[24px] font-bold text-ink">Despesas</h1>
         <p className="m-0 mt-1 text-[13.5px] text-muted">
-          Movimentação financeira operacional. Vendas de pedidos não aparecem aqui — elas
-          têm registro próprio.
+          Gastos do negócio e entradas que não vêm de pedido. As vendas têm registro próprio.
         </p>
       </header>
 

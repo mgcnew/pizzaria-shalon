@@ -6,11 +6,11 @@ import {
   TelaCarregando,
 } from "../_ui/Esqueletos";
 
-/** Skeleton de Funcionários / Equipe: abas e os cartões da aba ativa. */
+/** Skeleton de Equipe: abas e os cartões da aba ativa. */
 export default function Loading() {
   return (
     <TelaCarregando nome="a equipe">
-      <CabecalhoCarregando titulo="Funcionários / Equipe" />
+      <CabecalhoCarregando titulo="Equipe" />
       <div className="flex flex-col gap-4">
         <PilulasCarregando quantidade={3} />
         <CartaoCarregando descricao>

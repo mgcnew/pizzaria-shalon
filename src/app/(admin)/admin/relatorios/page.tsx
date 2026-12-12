@@ -5,6 +5,7 @@ import { IndicadorDeNavegacao } from "@/ui/components/IndicadorDeNavegacao";
 import { listarRelatorios, obterRelatorio } from "@/application/relatorios/consultas";
 import { listarSessoes } from "@/application/caixa/consultas";
 import type { Relatorio } from "@/application/relatorios/tipos";
+import { agruparRelatorios, grupoDoTipo } from "@/application/relatorios/grupos";
 import type { ChaveDePeriodo } from "@/application/analitico/tipos";
 import { Cartao, EmptyState } from "@/ui/patterns";
 import { SeletorDePeriodo } from "../_ui/SeletorDePeriodo";
@@ -59,9 +60,11 @@ export default async function Page({
   antecipado?.catch(() => {});
 
   const catalogo = await listarRelatorios();
+  // Sem tipo na URL, abre "Vendas por dia": a primeira visão do primeiro
+  // assunto, e não o primeiro item do catálogo do banco.
   const escolhido = catalogo.relatorios.some((r) => r.tipo === tipo)
     ? (tipo as string)
-    : (catalogo.relatorios[0]?.tipo ?? null);
+    : (agruparRelatorios(catalogo.relatorios)[0]?.visoes[0]?.tipo ?? null);
 
   const relatorio: Promise<Relatorio | null> =
     escolhido === null
@@ -69,6 +72,9 @@ export default async function Page({
       : escolhido === tipo && antecipado
         ? antecipado
         : obterRelatorio(escolhido, chave);
+
+  const grupos = agruparRelatorios(catalogo.relatorios);
+  const grupoAtual = grupoDoTipo(grupos, escolhido);
 
   if (!catalogo.ok || catalogo.relatorios.length === 0) {
     return (
@@ -100,25 +106,57 @@ export default async function Page({
         />
       </header>
 
+      {/*
+       * Primeiro o assunto, depois o jeito de ver (D-2026-12-19-203). Os 10
+       * relatórios lado a lado assustavam quem nunca tinha aberto a tela.
+       */}
       <Cartao largura="cheio">
-        <FaixaRolavel rotulo="Tipo de relatório">
-          {catalogo.relatorios.map((r) => (
-            <Link
-              key={r.tipo}
-              href={`/admin/relatorios?tipo=${r.tipo}&periodo=${chave}`}
-              aria-current={r.tipo === escolhido ? "true" : undefined}
-              className={[
-                "motion-interactive relative inline-flex min-h-touch shrink-0 items-center whitespace-nowrap rounded-11 px-[13px] text-[13px] font-semibold transition-colors",
-                r.tipo === escolhido
-                  ? "bg-sel text-sel-fg"
-                  : "border-[1.5px] border-border-shalon text-ink hover:border-brand-orange",
-              ].join(" ")}
-            >
-              {r.titulo}
-              <IndicadorDeNavegacao forma="traco" tom={r.tipo === escolhido ? "texto" : "marca"} />
-            </Link>
-          ))}
+        <FaixaRolavel rotulo="Assunto do relatório">
+          {grupos.map((g) => {
+            const ativo = g.id === grupoAtual?.id;
+            return (
+              <Link
+                key={g.id}
+                href={`/admin/relatorios?tipo=${g.visoes[0]!.tipo}&periodo=${chave}`}
+                aria-current={ativo ? "true" : undefined}
+                className={[
+                  "motion-interactive relative inline-flex min-h-touch shrink-0 items-center whitespace-nowrap rounded-11 px-4 text-[14px] font-semibold transition-colors",
+                  ativo
+                    ? "bg-sel text-sel-fg"
+                    : "border-[1.5px] border-border-shalon text-ink hover:border-brand-orange",
+                ].join(" ")}
+              >
+                {g.titulo}
+                <IndicadorDeNavegacao forma="traco" tom={ativo ? "texto" : "marca"} />
+              </Link>
+            );
+          })}
         </FaixaRolavel>
+
+        {grupoAtual && grupoAtual.visoes.length > 1 ? (
+          <div className="mt-3 flex flex-col gap-2 border-t border-border-shalon pt-3 md:flex-row md:items-center">
+            <span className="shrink-0 text-[12.5px] font-semibold text-muted">Ver</span>
+            <FaixaRolavel rotulo="Jeito de ver">
+              {grupoAtual.visoes.map((v) => {
+                const ativo = v.tipo === escolhido;
+                return (
+                  <Link
+                    key={v.tipo}
+                    href={`/admin/relatorios?tipo=${v.tipo}&periodo=${chave}`}
+                    aria-current={ativo ? "true" : undefined}
+                    className={[
+                      "motion-interactive relative inline-flex min-h-[38px] shrink-0 items-center whitespace-nowrap rounded-pill px-3.5 text-[13px] font-semibold transition-colors",
+                      ativo ? "bg-elev text-ink ring-1 ring-border-shalon" : "text-ink-2 hover:bg-elev",
+                    ].join(" ")}
+                  >
+                    {v.rotulo}
+                    <IndicadorDeNavegacao forma="traco" tom="marca" />
+                  </Link>
+                );
+              })}
+            </FaixaRolavel>
+          </div>
+        ) : null}
       </Cartao>
 
       {/*
