@@ -41,6 +41,7 @@ export function NucleoConfigurador({
   rotuloAcao = "Adicionar",
   mensagemSucesso = "Adicionado ao carrinho.",
   variacaoInicial = null,
+  meioInicial = false,
   aoConfirmar,
 }: {
   dados: DadosDoConfigurador;
@@ -61,6 +62,12 @@ export function NucleoConfigurador({
    * comportamento é exatamente o de antes — o primeiro tamanho disponível.
    */
   variacaoInicial?: string | null;
+  /**
+   * Abre na opção "Meio a meio" do tamanho inicial (D-2026-12-19-209): o botão
+   * "Meio a meio" na linha do sabor, no novo pedido. Só vale se o tamanho tem
+   * essa opção separada; senão abre na inteira, como antes.
+   */
+  meioInicial?: boolean;
   aoConfirmar: (item: ItemConfigurado) => void;
 }) {
   const { produto, tamanhos, porTamanho, montadoInicial, tamanhoFixo = false } = dados;
@@ -102,7 +109,11 @@ export function NucleoConfigurador({
    * Opção "Meio a meio" de um tamanho separado (D-2026-11-06-184). O tamanho
    * do cadastro é o mesmo da inteira; muda só quantos sabores a tela exige.
    */
-  const [meio, setMeio] = useState(false);
+  const [meio, setMeio] = useState(
+    () =>
+      meioInicial &&
+      opcoesDeTamanho(tamanhos).some((o) => o.meio && o.tamanho.variacao_id === inicial),
+  );
   const [confirmado, setConfirmado] = useState(false);
 
   /**

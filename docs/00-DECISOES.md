@@ -5947,3 +5947,22 @@ Etapa 2 (tamanhos na própria linha do produto) ainda não feita.
 
 **Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`, `pedidos/novo/loading.tsx` e
 `src/ui/components/Input.tsx`.
+
+## D-2026-12-19-209 — Tamanhos na própria linha da pizza no novo pedido (etapa 2)
+
+**Pedido (Marcelo, 19/12/2026).** Na tela inteira do novo pedido, cada pizza da lista
+mostra na linha os tamanhos que oferece — Tradicional · Meio a meio · Broto · Especial
+(conforme o cadastro, D-2026-11-06-184) — com o preço de cada um. O toque abre o detalhe
+ao lado já naquele tamanho; em "Meio a meio", o sabor da linha é a 1ª metade. Tocar no
+nome abre como antes.
+
+Só apresentação: os tamanhos vêm da mesma `tamanhos_publicos` (preço efetivo com
+promoção e disponibilidade), em paralelo por produto e com o cadastro dos tamanhos lido
+uma vez (`carregarTamanhosDosProdutos`, até 80 produtos por chamada); o preço do item
+continua de `montar_item`. Sem migration. Se a leitura falhar, a linha volta a ser a
+simples. Ao abrir outro produto, o anterior fica esmaecido até o novo chegar, sem
+piscar no tamanho errado.
+
+**Onde foi formalizada:** `pedidos/_ui/EscolherProduto.tsx`,
+`src/application/publico/acoes.ts` e `consultas.ts`, `NucleoConfigurador.tsx`
+(`meioInicial`).

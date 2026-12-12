@@ -140,6 +140,45 @@ export async function listarTamanhos(produtoId: string): Promise<TamanhoPublico[
 }
 
 /**
+ * Os tamanhos de vários produtos de uma vez, para os botões de tamanho na
+ * linha do produto do novo pedido (D-2026-12-19-209). Cada produto passa pela
+ * MESMA `tamanhos_publicos` (preço efetivo com promoção, disponibilidade), em
+ * paralelo, e o cadastro dos tamanhos é lido uma vez só para todos.
+ */
+export async function listarTamanhosDeVarios(
+  produtoIds: readonly string[],
+): Promise<Record<string, TamanhoPublico[]>> {
+  const listas = await Promise.all(
+    produtoIds.map((id) => rpc<TamanhoPublico>("tamanhos_publicos", { p_product_id: id })),
+  );
+  const tamanhoIds = [...new Set(listas.flat().map((t) => t.tamanho_id))];
+  const porId = new Map<string, { min_flavors: number; half_as_own_option: boolean }>();
+  if (tamanhoIds.length > 0) {
+    const supabase = await getSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("pizza_sizes")
+      .select("id, min_flavors, half_as_own_option")
+      .in("id", tamanhoIds);
+    if (!error) {
+      for (const l of data as { id: string; min_flavors: number; half_as_own_option: boolean }[]) {
+        porId.set(l.id, l);
+      }
+    }
+  }
+  return Object.fromEntries(
+    produtoIds.map((id, i) => [
+      id,
+      (listas[i] ?? []).map((t) => {
+        const meta = porId.get(t.tamanho_id);
+        return meta
+          ? { ...t, min_sabores: meta.min_flavors, meio_a_meio_separado: meta.half_as_own_option }
+          : t;
+      }),
+    ]),
+  );
+}
+
+/**
  * RN-PIZZA-004: a consulta é por TAMANHO. Sabor que não é oferecido naquele
  * tamanho simplesmente não existe como opção de meio a meio.
  */

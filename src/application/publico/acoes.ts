@@ -10,6 +10,7 @@ import {
   listarCategoriasPublicas,
   listarMaisPedidos,
   listarSaboresDaFogazza,
+  listarTamanhosDeVarios,
   montarDadosDaFogazza,
   montarDadosDoConfigurador,
   obterCardDeFogazza,
@@ -23,6 +24,7 @@ import type {
   ProdutoPublico,
   ResultadoBusca,
   Revalidacao,
+  TamanhoPublico,
 } from "./tipos";
 
 /**
@@ -227,6 +229,28 @@ export async function carregarAtalhosDoCatalogo(): Promise<AtalhosDoCatalogo> {
   } catch (erro) {
     logger.error("publico:carregarAtalhosDoCatalogo", { code: (erro as { code?: string })?.code });
     return { maisPedidos: [], categorias: [] };
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Os tamanhos das pizzas de uma lista, para os botões Broto · Tradicional ·
+ * Meio a meio · Especial na linha do produto (D-2026-12-19-209). Só leitura
+ * pública: é o que o cardápio mostra a qualquer um. O preço do item continua
+ * saindo de `montar_item` quando ele é montado.
+ */
+export async function carregarTamanhosDosProdutos(
+  ids: unknown,
+): Promise<Record<string, TamanhoPublico[]>> {
+  if (!Array.isArray(ids)) return {};
+  const validos = [...new Set(ids.filter((id): id is string => typeof id === "string" && UUID.test(id)))].slice(0, 80);
+  if (validos.length === 0) return {};
+  try {
+    return await listarTamanhosDeVarios(validos);
+  } catch (erro) {
+    logger.error("publico:carregarTamanhosDosProdutos", { code: (erro as { code?: string })?.code });
+    return {};
   }
 }
 

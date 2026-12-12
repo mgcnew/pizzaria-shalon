@@ -9,11 +9,13 @@ import {
   carregarConfigurador,
   carregarConfiguradorDaFogazza,
   carregarSaboresDaFogazza,
+  carregarTamanhosDosProdutos,
   listarProdutosDaCategoria,
   type AtalhosDoCatalogo,
 } from "@/application/publico/acoes";
 import type { CardDeFogazza } from "@/application/publico/consultas";
-import type { ResultadoBusca } from "@/application/publico/tipos";
+import type { ResultadoBusca, TamanhoPublico } from "@/application/publico/tipos";
+import { opcoesDeTamanho } from "@/domain/catalogo/opcoesDeTamanho";
 import { filtrarSabores } from "@/domain/catalogo/buscaDeSabor";
 import type { ItemDoRascunho } from "@/application/pedidos/tipos";
 import { NucleoConfigurador } from "@/ui/configurador/NucleoConfigurador";
@@ -65,6 +67,9 @@ export function EscolherProduto({
   const [filtroSabor, setFiltroSabor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
+  // Tamanho escolhido direto na linha (D-2026-12-19-209): o detalhe abre nele.
+  const [inicial, setInicial] = useState<{ variacao: string; meio: boolean } | null>(null);
+  const [tamanhosPorProduto, setTamanhosPorProduto] = useState<Record<string, TamanhoPublico[]>>({});
 
   // Atalhos para não depender de digitar: os mais pedidos e as categorias. Se
   // a leitura falhar a tela segue só com a busca, como antes.
@@ -150,7 +155,7 @@ export function EscolherProduto({
     });
   }
 
-  function abrir(p: ResultadoBusca) {
+  function abrir(p: ResultadoBusca, tamanho: { variacao: string; meio: boolean } | null = null) {
     setErro(null);
     iniciar(async () => {
       if (p.tipo === "fogazza") {
@@ -166,6 +171,9 @@ export function EscolherProduto({
         setErro("Não foi possível abrir este produto.");
         return;
       }
+      // Junto com os dados: trocar antes faria o produto anterior piscar no
+      // tamanho do novo enquanto este carrega.
+      setInicial(tamanho);
       setTitulo(d.produto.nome);
       setDados(d);
     });
@@ -179,6 +187,7 @@ export function EscolherProduto({
         setErro("Não foi possível abrir este sabor.");
         return;
       }
+      setInicial(null);
       setTitulo(`${card.nome} · ${d.produto.nome}`);
       setDados(d);
     });
@@ -213,6 +222,25 @@ export function EscolherProduto({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lateral, atalhos]);
 
+  // Os tamanhos das pizzas à vista, numa leitura só por lista; o que já veio
+  // fica guardado para não reler ao voltar à categoria.
+  const pizzasAVista = (lateral ? [...(daCategoria ?? []), ...resultados] : [])
+    .filter((p) => p.tipo === "pizza" && p.disponivel && !(p.id in tamanhosPorProduto))
+    .map((p) => p.id);
+  const chaveDasPizzas = [...new Set(pizzasAVista)].join(",");
+  useEffect(() => {
+    if (chaveDasPizzas === "") return;
+    let vivo = true;
+    void carregarTamanhosDosProdutos(chaveDasPizzas.split(","))
+      .then((novos) => vivo && setTamanhosPorProduto((atual) => ({ ...atual, ...novos })))
+      .catch(() => {
+        /* sem tamanhos na linha: a linha simples continua abrindo o produto */
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [chaveDasPizzas]);
+
   const botaoFechar = (
     <button
       type="button"
@@ -229,7 +257,8 @@ export function EscolherProduto({
       <div
         ref={areaDoConfigurador}
         tabIndex={-1}
-        className="rounded-12 border border-border-shalon bg-elev p-3 outline-none"
+        aria-busy={ocupado}
+        className={`rounded-12 border border-border-shalon bg-elev p-3 outline-none transition-opacity ${ocupado ? "opacity-60" : ""}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="m-0 text-[15px] font-bold text-ink">{titulo}</h3>
@@ -237,7 +266,10 @@ export function EscolherProduto({
         </div>
 
         <NucleoConfigurador
+          key={`${dados.produto.id}|${inicial?.variacao ?? ""}|${inicial?.meio ? "meio" : ""}`}
           dados={dados}
+          variacaoInicial={inicial?.variacao ?? null}
+          meioInicial={inicial?.meio ?? false}
           ancoragem="embutida"
           rotuloAcao={rotuloAcao}
           mensagemSucesso="Item adicionado."
@@ -332,30 +364,69 @@ export function EscolherProduto({
     categoria !== null && daCategoria !== null ? filtrarSabores(daCategoria, termo) : [];
   const mostrarAtalhos = !buscando && categoria === null;
 
-  const linha = (p: ResultadoBusca) => (
-    <li key={p.id}>
-      <button
-        type="button"
-        disabled={!p.disponivel}
-        onClick={() => abrir(p)}
-        className={[
-          "flex w-full min-h-touch items-center justify-between gap-3 rounded-11 border-0 bg-transparent px-2 py-2 text-left",
-          p.disponivel ? "cursor-pointer hover:bg-surface" : "cursor-not-allowed opacity-60",
-        ].join(" ")}
-      >
-        <span className="min-w-0">
-          <span className="block text-[14.5px] font-semibold text-ink">
-            {p.nome}
-            {p.disponivel ? "" : " · indisponível hoje"}
+  /*
+   * TAMANHOS NA LINHA (D-2026-12-19-209), só na tela inteira: cada pizza
+   * mostra Broto · Tradicional · Meio a meio · Especial — o que aquele sabor
+   * oferece — e o toque abre o detalhe já no tamanho. Sem os tamanhos (ainda
+   * carregando ou falhou), a linha é a de sempre.
+   */
+  const linha = (p: ResultadoBusca) => {
+    const tamanhos = lateral && p.disponivel ? (tamanhosPorProduto[p.id] ?? []) : [];
+    const opcoes = opcoesDeTamanho(tamanhos.filter((t) => t.disponivel));
+    const nomeDoProduto = (
+      <span className="min-w-0">
+        <span className="block text-[14.5px] font-semibold text-ink">
+          {p.nome}
+          {p.disponivel ? "" : " · indisponível hoje"}
+        </span>
+        <span className="block text-[12.5px] text-ink-2">{p.categoria_nome}</span>
+      </span>
+    );
+    if (opcoes.length > 1) {
+      return (
+        <li key={p.id} className="flex flex-col gap-2 border-b border-border-shalon px-2 py-2.5 last:border-0 xl:flex-row xl:items-center xl:justify-between">
+          <button
+            type="button"
+            onClick={() => abrir(p)}
+            className="min-h-touch min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left"
+          >
+            {nomeDoProduto}
+          </button>
+          <div role="group" aria-label={`Tamanhos de ${p.nome}`} className="flex flex-wrap gap-1.5 xl:justify-end">
+            {opcoes.map((o) => (
+              <button
+                key={o.chave}
+                type="button"
+                onClick={() => abrir(p, { variacao: o.tamanho.variacao_id, meio: o.meio })}
+                className="motion-interactive flex min-h-touch cursor-pointer flex-col items-center justify-center rounded-11 border border-border-shalon bg-surface px-3 leading-tight transition-colors hover:border-ink-2 hover:bg-elev"
+              >
+                <span className="text-[13px] font-semibold text-ink">{o.meio ? "Meio a meio" : o.tamanho.tamanho_nome}</span>
+                <span className="text-[12px] tabular-nums text-ink-2">{formatBRL(o.tamanho.preco)}</span>
+              </button>
+            ))}
+          </div>
+        </li>
+      );
+    }
+    return (
+      <li key={p.id}>
+        <button
+          type="button"
+          disabled={!p.disponivel}
+          onClick={() => abrir(p)}
+          className={[
+            "flex w-full min-h-touch items-center justify-between gap-3 rounded-11 border-0 bg-transparent px-2 py-2 text-left",
+            p.disponivel ? "cursor-pointer hover:bg-surface" : "cursor-not-allowed opacity-60",
+          ].join(" ")}
+        >
+          {nomeDoProduto}
+          <span className="whitespace-nowrap text-[14px] tabular-nums text-ink-2">
+            {p.preco !== null ? formatBRL(p.preco) : "—"}
           </span>
-          <span className="block text-[12.5px] text-ink-2">{p.categoria_nome}</span>
-        </span>
-        <span className="whitespace-nowrap text-[14px] tabular-nums text-ink-2">
-          {p.preco !== null ? formatBRL(p.preco) : "—"}
-        </span>
-      </button>
-    </li>
-  );
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className={lateral ? "" : "rounded-12 border border-border-shalon bg-elev p-3"}>
@@ -383,7 +454,13 @@ export function EscolherProduto({
         className="min-h-touch w-full rounded-11 border-[1.5px] border-border-shalon bg-surface px-3 text-[15px] text-ink focus:border-brand-orange focus:outline-none"
       />
 
-      {ocupado ? <p className="m-0 mt-2 text-[12.5px] text-muted">Carregando…</p> : null}
+      {/* Na tela inteira o aviso não entra no fluxo: empurraria a lista, e o
+          toque seguinte cairia na linha errada. */}
+      {ocupado ? (
+        <p role="status" className={lateral ? "sr-only" : "m-0 mt-2 text-[12.5px] text-muted"}>
+          Carregando…
+        </p>
+      ) : null}
 
       {erro !== null ? (
         <p role="alert" className="m-0 mt-2 text-[13px] font-semibold text-tdf">
