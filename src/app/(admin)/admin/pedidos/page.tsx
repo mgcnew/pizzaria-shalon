@@ -2,7 +2,6 @@ import { ESTADOS_DO_PEDIDO, rotuloInterno, type EstadoDoPedido } from "@/domain/
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Abas, type Aba } from "@/ui/patterns";
 import { obterSessaoInterna, podeNaUI } from "@/application/auth/sessao";
 import { obterLojaPublica } from "@/application/publico/consultas";
 import { esperaDaFila, listarEncerrados, listarFila, obterPedido } from "@/application/pedidos/consultas";
@@ -26,10 +25,6 @@ export const metadata: Metadata = { title: "Pedidos" };
 /** Quantos dias cada "Carregar dias anteriores" acrescenta (D-2026-09-29-93). */
 const PASSO_DE_DIAS = 7;
 
-const ABAS: readonly Aba[] = [
-  { nome: "Em aberto", valor: "abertos" },
-  { nome: "Encerrados", valor: "encerrados" },
-];
 
 /**
  * Central operacional de pedidos.
@@ -128,7 +123,7 @@ export default async function Page({
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="m-0 font-display text-[24px] font-extrabold text-ink">Pedidos</h1>
+          <h1 className="m-0 font-display text-[24px] font-extrabold text-ink">{encerrados ? "Histórico de pedidos" : "Pedidos"}</h1>
           <p className="m-0 text-[13.5px] text-ink-2">
             {sessao === null
               ? "Sessão não identificada."
@@ -136,24 +131,20 @@ export default async function Page({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {/* Os encerrados saíram das abas (D-2026-12-19-200): a tela é a
+              operação de agora. O histórico fica a um toque, para reimprimir
+              ou consultar. */}
           <Link
-            href="/admin/pedidos?aba=abertos"
-            className="min-h-touch inline-flex items-center rounded-11 border-[1.5px] border-border-shalon px-[14px] text-[13.5px] font-semibold text-ink no-underline"
+            href={encerrados ? "/admin/pedidos" : "/admin/pedidos?aba=encerrados"}
+            className="min-h-touch inline-flex items-center rounded-11 border-[1.5px] border-border-shalon bg-surface px-[14px] text-[13.5px] font-semibold text-ink no-underline hover:border-brand-orange"
           >
-            Atualizar
+            {encerrados ? "← Pedidos em aberto" : "Histórico"}
           </Link>
+          {/* RN-MAN-001: o balcão lança pedidos de WhatsApp, telefone, balcão,
+              iFood ou outro canal. A permissão real é conferida no servidor. */}
+          <AtalhosDePedidos podeLancar={podeCriarPedido} />
         </div>
       </header>
-
-      {/* RN-MAN-001: o balcão lança pedidos de WhatsApp, telefone, balcão, iFood
-          ou outro canal. A permissão real é conferida no servidor. */}
-      <AtalhosDePedidos
-        podeLancar={podeCriarPedido}
-        podeMovimentar={podeNaUI(sessao, "cash.adjust")}
-        caixaAberto={caixa.aberto}
-      />
-
-      <Abas abas={ABAS} atual={encerrados ? "encerrados" : "abertos"} parametro="aba" base="/admin/pedidos" />
 
       {encerrados && janela && janela.desde === null ? (
         // Falha na consulta não vira "nenhum pedido": diz que não carregou.

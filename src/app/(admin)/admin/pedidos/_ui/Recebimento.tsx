@@ -458,7 +458,7 @@ export function Recebimento({
           {!caixaAberto ? (
             <p className="m-0 rounded-10 bg-tw px-3 py-2 text-[13px] font-semibold text-twf">
               Caixa fechado. O troco pode ser conferido aqui, mas o recebimento só pode ser registrado após abrir o caixa no{" "}
-              <Link href="/admin/pdv" className="underline underline-offset-2">PDV</Link>.
+              <Link href="/admin/pdv" className="underline underline-offset-2">Caixa</Link>.
             </p>
           ) : null}
 

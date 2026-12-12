@@ -5795,3 +5795,15 @@ Junto, o carregamento do novo pedido passou a ter o formato da tela inteira.
 
 **Onde foi formalizada:** `src/app/globals.css` (`carregamento-tardio`) e os invólucros
 `TelaCarregando`, `TelaPublicaCarregando`, `ModalCarregando` e `(admin)/loading.tsx`.
+
+---
+
+## D-2026-12-19-200 — Pedidos mais enxuto e PDV passa a se chamar Caixa
+
+**Pedido (Marcelo, 19/12/2026).** Na tela de Pedidos saem as abas "Em aberto / Encerrados" e
+os atalhos de Reforço (F4) e Sangria (F9), que ficam só no Caixa. No topo ficam "Histórico"
+(os encerrados, para consultar e reimprimir, em `?aba=encerrados`) e "+ Novo pedido" (F2).
+O item de menu e a tela "PDV" passam a se chamar **Caixa**; o endereço continua `/admin/pdv`.
+
+**Onde foi formalizada:** `pedidos/page.tsx`, `AtalhosDePedidos.tsx`, `src/ui/navegacao.ts` e
+`pdv/page.tsx`.

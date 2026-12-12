@@ -5,7 +5,7 @@ import { obterSessaoInterna, podeNaUI } from "@/application/auth/sessao";
 import { randomUUID } from "node:crypto";
 import { PdvComTeclado } from "./_ui/PdvComTeclado";
 
-export const metadata: Metadata = { title: "PDV" };
+export const metadata: Metadata = { title: "Caixa" };
 
 /**
  * /admin/pdv — Fase 12, Etapa 5: a primeira etapa com tela.
@@ -38,7 +38,7 @@ export default async function Page() {
     <div className="flex min-h-[calc(100dvh-111px)] lg:min-h-[calc(100dvh-64px)] flex-col gap-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="m-0 font-display text-[24px] font-bold text-ink">PDV</h1>
+          <h1 className="m-0 font-display text-[24px] font-bold text-ink">Caixa</h1>
           <p className="m-0 mt-1 text-[13.5px] text-muted">
             Venda rápida de balcão para bebidas e produtos prontos. Itens que
             exigem preparo continuam no fluxo de Pedidos.
