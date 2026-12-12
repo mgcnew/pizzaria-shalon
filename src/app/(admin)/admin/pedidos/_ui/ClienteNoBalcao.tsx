@@ -84,7 +84,7 @@ export function ResumoDoCliente({ dados }: { dados: ClienteNoBalcao }) {
   );
 }
 
-function descreverEndereco(e: EnderecoSalvo): string {
+export function descreverEndereco(e: EnderecoSalvo): string {
   return [
     `${e.logradouro}, ${e.numero}`,
     e.complemento,

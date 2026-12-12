@@ -5978,3 +5978,21 @@ Lançar; o pagamento habitual do cliente aparece como texto da lista vazia. No c
 tudo rola junto e o pedido abre por cima, como antes.
 
 **Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`.
+
+## D-2026-12-19-211 — Endereço numa linha, novo endereço em janela e troca da taxa junto da taxa
+
+**Pedido (Marcelo, 19/12/2026).** Na faixa do cliente do novo pedido (tela inteira):
+
+1. **Endereço:** só o endereço da vez numa linha e, ao lado, **+ Novo endereço**. Com mais
+   de um endereço salvo, a linha vira a lista para trocar. Digitado à mão, ganha "Editar".
+2. **Novo endereço em janela** (CEP, rua, número, bairro, cidade, UF, complemento,
+   referência), com "Usar este endereço"; cancelar devolve o endereço salvo de antes.
+   Faltando campo do endereço ao lançar, a janela abre no campo.
+3. **Taxa:** "Trocar taxa" (ou "Informar taxa", quando o mapa não acha o endereço) fica
+   logo abaixo do campo da taxa e abre uma janela com nova taxa e motivo. Fechar sem
+   valor desiste da troca. Abaixo do endereço ficam só os avisos que mudam o pedido
+   (acima do raio → aprovação; fora de área; sem rota).
+
+O modal e a página do novo pedido seguem como antes.
+
+**Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx` e `ClienteNoBalcao.tsx`.

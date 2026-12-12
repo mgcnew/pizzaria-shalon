@@ -24,7 +24,7 @@ import {
 import type { FormaDePagamento } from "@/application/checkout/tipos";
 import { EscolherProduto } from "./EscolherProduto";
 import { ResumoDoPedido } from "./ResumoDoPedido";
-import { AtalhosDoCliente, EnderecosSalvos, ResumoDoCliente } from "./ClienteNoBalcao";
+import { AtalhosDoCliente, EnderecosSalvos, ResumoDoCliente, descreverEndereco } from "./ClienteNoBalcao";
 
 export type EtapaNovoPedido = "cliente" | "itens" | "pagamento";
 
@@ -167,6 +167,10 @@ export function NovoPedido({
   // Tela inteira (D-2026-12-19-208): o formulário do endereço e a observação
   // ficam recolhidos até alguém precisar deles.
   const [enderecoAberto, setEnderecoAberto] = useState(false);
+  // Endereço salvo que estava escolhido ao abrir "Novo endereço": volta se a
+  // pessoa cancelar (D-2026-12-19-211).
+  const salvoAntesDoNovo = useRef<string | null>(null);
+  const [taxaAberta, setTaxaAberta] = useState(false);
   const [observacaoAberta, setObservacaoAberta] = useState(false);
 
   const [formaId, setFormaId] = useState("");
@@ -544,6 +548,17 @@ export function NovoPedido({
   const erroDo = (campo: string) =>
     mostrarFaltas ? (pendencias.find((p) => p.campo === campo)?.texto ?? null) : null;
 
+  // Fechar a janela da taxa sem nova taxa é desistir da troca: senão o pedido
+  // ficaria preso esperando um valor que ninguém vai digitar.
+  function fecharTaxa() {
+    if (trocandoTaxa && taxaTrocada.trim() === "") {
+      setTrocandoTaxa(false);
+      setMotivoDaTroca("");
+      setMotivoOutro("");
+    }
+    setTaxaAberta(false);
+  }
+
   const trocaIncompleta =
     trocandoTaxa && cotacao?.ok === true && !usarTrocaDaTaxa && taxaTrocadaValor !== cotacao.taxa;
   const podeLancar =
@@ -565,7 +580,11 @@ export function NovoPedido({
     setMostrarFaltas(true);
     setAvisoDeFaltas(true);
     if ([CAMPOS.rua, CAMPOS.numero, CAMPOS.bairro, CAMPOS.cidade, CAMPOS.uf].includes(primeira.campo as never)) {
+      salvoAntesDoNovo.current = null;
       setEnderecoAberto(true);
+    }
+    if ([CAMPOS.novaTaxa, CAMPOS.motivoDaTroca, CAMPOS.motivoOutro].includes(primeira.campo as never)) {
+      setTaxaAberta(true);
     }
     if (emModal && primeira.etapa !== etapa) mudarEtapa(primeira.etapa);
     focarCampoDepoisDeDesenhar(primeira.campo);
@@ -839,7 +858,7 @@ export function NovoPedido({
       ) : null}
     </>
   );
-  const formularioDeEndereco = (
+  const camposDoCep = (
     <>
       <div className={compacto ? "lg:max-w-[260px]" : undefined}>
       <Input
@@ -859,38 +878,10 @@ export function NovoPedido({
         info="Se souber, comece por aqui: a gente completa rua, bairro e cidade."
       />
       </div>
-      {taxaCombinada ? (
-        <p className="m-0 rounded-12 border border-tib bg-ti px-3 py-2 text-[13px] text-tif">
-          <span className="font-semibold">
-            Taxa combinada para este endereço: {formatBRL(taxaCombinada.valor)}
-          </span>
-          {taxaCombinada.motivo ? ` · ${taxaCombinada.motivo}` : ""}. Já vem aplicada; dá para
-          trocar abaixo.
-        </p>
-      ) : null}
-      {/* Rota não localizada: a taxa à mão fica aqui, entre o CEP e o
-          endereço — onde a atendente está olhando (D-2026-10-16-141). */}
-      {rotaFalhou && contexto?.podeInformarTaxa ? (
-        <div className="rounded-12 border border-twb bg-tw p-3">
-          <p className="m-0 text-[13.5px] font-semibold text-twf">
-            Não localizamos esse endereço no mapa.
-          </p>
-          <p className="m-0 mt-1 text-[12.5px] text-twf">
-            Confira os dados abaixo ou informe a taxa combinada com o cliente. Ela fica
-            registrada como taxa informada à mão.
-          </p>
-          <div className="mt-2 max-w-[220px]">
-            <Input
-              label="Taxa de entrega (R$)"
-              value={taxaManual}
-              onChange={(e) => setTaxaManual(e.target.value)}
-              inputMode="decimal"
-              placeholder="Ex.: 8,00"
-              maxLength={8}
-            />
-          </div>
-        </div>
-      ) : null}
+    </>
+  );
+  const camposDaRua = (
+    <>
       {/* Em grade de 12 colunas: no celular as linhas de sempre (rua e
           número, bairro, cidade e UF…); no modal do desktop, três linhas
           em vez de cinco. */}
@@ -936,6 +927,49 @@ export function NovoPedido({
           />
         </div>
       </div>
+    </>
+  );
+  const avisosDaTaxaNoEndereco = (
+    <>
+      {taxaCombinada ? (
+        <p className="m-0 rounded-12 border border-tib bg-ti px-3 py-2 text-[13px] text-tif">
+          <span className="font-semibold">
+            Taxa combinada para este endereço: {formatBRL(taxaCombinada.valor)}
+          </span>
+          {taxaCombinada.motivo ? ` · ${taxaCombinada.motivo}` : ""}. Já vem aplicada; dá para
+          trocar abaixo.
+        </p>
+      ) : null}
+      {/* Rota não localizada: a taxa à mão fica aqui, entre o CEP e o
+          endereço — onde a atendente está olhando (D-2026-10-16-141). */}
+      {rotaFalhou && contexto?.podeInformarTaxa ? (
+        <div className="rounded-12 border border-twb bg-tw p-3">
+          <p className="m-0 text-[13.5px] font-semibold text-twf">
+            Não localizamos esse endereço no mapa.
+          </p>
+          <p className="m-0 mt-1 text-[12.5px] text-twf">
+            Confira os dados abaixo ou informe a taxa combinada com o cliente. Ela fica
+            registrada como taxa informada à mão.
+          </p>
+          <div className="mt-2 max-w-[220px]">
+            <Input
+              label="Taxa de entrega (R$)"
+              value={taxaManual}
+              onChange={(e) => setTaxaManual(e.target.value)}
+              inputMode="decimal"
+              placeholder="Ex.: 8,00"
+              maxLength={8}
+            />
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+  const formularioDeEndereco = (
+    <>
+      {camposDoCep}
+      {avisosDaTaxaNoEndereco}
+      {camposDaRua}
     </>
   );
   const statusDaTaxa =
@@ -1243,6 +1277,19 @@ export function NovoPedido({
                   <span className="text-muted">R$ —</span>
                 )}
               </p>
+              {/* Trocar ou informar a taxa fica junto dela (D-2026-12-19-211). */}
+              {contexto?.podeInformarTaxa && (cotacao?.ok || rotaFalhou) && !cotando ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (cotacao?.ok) setTrocandoTaxa(true);
+                    setTaxaAberta(true);
+                  }}
+                  className="mt-1 min-h-[32px] cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-ink-2 underline underline-offset-2 hover:text-ink"
+                >
+                  {rotaFalhou ? "Informar taxa" : usarTrocaDaTaxa ? "Taxa trocada · ver" : "Trocar taxa"}
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -1256,46 +1303,85 @@ export function NovoPedido({
       </div>
 
       {modalidade === "delivery" ? (
-        <div className="flex flex-col gap-3 border-t border-border-shalon p-4">
+        <div className="flex flex-col gap-2 border-t border-border-shalon p-4">
           <span className="text-[14px] font-semibold text-ink">Endereço de entrega</span>
-          {enderecosSalvos}
-          {enderecoAberto ? (
-            <>
-              {formularioDeEndereco}
-              <button
-                type="button"
-                onClick={() => setEnderecoAberto(false)}
-                className="min-h-touch cursor-pointer self-start rounded-11 border border-border-shalon bg-surface px-4 text-[13.5px] font-semibold text-ink hover:bg-elev"
-              >
-                Pronto
-              </button>
-            </>
-          ) : enderecoDoResumo !== null && enderecoSalvoId === null ? (
-            <div className="flex items-center justify-between gap-3 rounded-12 border border-border-shalon px-3 py-2.5">
-              <span className="min-w-0 text-[14px] text-ink">{enderecoDoResumo}</span>
-              <button
-                type="button"
-                onClick={() => setEnderecoAberto(true)}
-                className="min-h-touch shrink-0 cursor-pointer border-0 bg-transparent px-1 text-[13.5px] font-semibold text-ink-2 underline underline-offset-2"
-              >
-                Editar
-              </button>
+          {/* Só o endereço da vez e, ao lado, "Novo endereço" (D-2026-12-19-211).
+              Com mais de um salvo, o próprio endereço vira a lista para trocar. */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+            <div className="min-w-0 flex-1">
+              {reconhecido !== null && !bloqueado && reconhecido.enderecos.length > 1 ? (
+                <SelectMenu
+                  label="Endereço de entrega"
+                  labelOculto
+                  valor={enderecoSalvoId ?? (enderecoDoResumo !== null ? "__digitado" : "")}
+                  aoMudar={(valor) => {
+                    const e = reconhecido.enderecos.find((x) => x.id === valor);
+                    if (e) aplicarEndereco(e);
+                  }}
+                  placeholder="Escolha o endereço"
+                  opcoes={[
+                    ...reconhecido.enderecos.map((e) => ({
+                      valor: e.id,
+                      texto: `${descreverEndereco(e)}${e.preferido ? " · preferido" : ""}`,
+                    })),
+                    ...(enderecoSalvoId === null && enderecoDoResumo !== null
+                      ? [{ valor: "__digitado", texto: `${enderecoDoResumo} · novo` }]
+                      : []),
+                  ]}
+                />
+              ) : enderecoDoResumo !== null ? (
+                <p className="m-0 flex min-h-[50px] items-center rounded-12 border border-border-shalon bg-surface px-[14px] text-[15px] text-ink">
+                  <span className="min-w-0 truncate">
+                    {enderecoDoResumo}
+                    {cidade.trim() !== "" ? <span className="text-ink-2"> · {cidade.trim()}{uf.trim() !== "" ? `/${uf.trim()}` : ""}</span> : null}
+                  </span>
+                </p>
+              ) : (
+                <p className="m-0 flex min-h-[50px] items-center rounded-12 border border-dashed border-border-shalon px-[14px] text-[14px] text-muted">
+                  Nenhum endereço ainda
+                </p>
+              )}
             </div>
-          ) : (
             <button
               type="button"
               onClick={() => {
+                salvoAntesDoNovo.current = enderecoSalvoId;
                 if (enderecoSalvoId !== null) aplicarEndereco(null);
                 setEnderecoAberto(true);
               }}
-              className="motion-interactive inline-flex min-h-touch cursor-pointer items-center gap-1.5 self-start rounded-12 border border-border-shalon bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-elev"
+              className="motion-interactive inline-flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-12 border border-border-shalon bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-elev"
             >
               <span aria-hidden="true" className="text-[17px] leading-none">+</span>
-              {reconhecido !== null && reconhecido.enderecos.length > 0 ? "Outro endereço" : "Inserir endereço"}
+              {enderecoDoResumo !== null || (reconhecido?.enderecos.length ?? 0) > 0 ? "Novo endereço" : "Inserir endereço"}
             </button>
-          )}
+            {enderecoDoResumo !== null && enderecoSalvoId === null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  salvoAntesDoNovo.current = null;
+                  setEnderecoAberto(true);
+                }}
+                className="min-h-[50px] shrink-0 cursor-pointer rounded-12 border-0 bg-transparent px-3 text-[13.5px] font-semibold text-ink-2 underline underline-offset-2 hover:text-ink"
+              >
+                Editar
+              </button>
+            ) : null}
+          </div>
           <ErroDoCampo texto={enderecoAberto ? null : (erroDo(CAMPOS.rua) ?? erroDo(CAMPOS.numero) ?? erroDo(CAMPOS.bairro) ?? erroDo(CAMPOS.cidade) ?? erroDo(CAMPOS.uf))} />
-          {statusDaTaxa}
+          {/* Só o que muda o pedido: distância acima do raio, fora de área,
+              mapa sem rota. A taxa em si está no campo ao lado do nome. */}
+          {cotacao?.ok && cotacao.exige_aprovacao ? (
+            <p className="m-0 text-[12.5px] font-semibold text-twf">
+              {cotacao.distancia_km.toFixed(1).replace(".", ",")} km · acima do raio automático: a entrega vai pedir aprovação.
+            </p>
+          ) : cotacao && !cotacao.ok ? (
+            <p role="alert" className="m-0 rounded-10 bg-td px-3 py-2 text-[13px] font-semibold text-tdf">
+              {cotacao.erro}
+              {cotacao.motivo !== "fora_de_area" && contexto?.podeInformarTaxa && !usarTaxaManual
+                ? " Use “Informar taxa”, ao lado do nome."
+                : ""}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -1582,6 +1668,125 @@ export function NovoPedido({
         </div>
         </div>
 
+        {enderecoAberto ? (
+          <JanelaDoPedido
+            titulo="Endereço de entrega"
+            aoFechar={() => {
+              const anterior = reconhecido?.enderecos.find((e) => e.id === salvoAntesDoNovo.current);
+              if (anterior) aplicarEndereco(anterior);
+              salvoAntesDoNovo.current = null;
+              setEnderecoAberto(false);
+            }}
+            rodape={
+              <button
+                type="button"
+                onClick={() => {
+                  salvoAntesDoNovo.current = null;
+                  setEnderecoAberto(false);
+                }}
+                disabled={!enderecoCompleto}
+                className="min-h-touch-cta w-full cursor-pointer rounded-13 border-0 bg-cta px-5 text-[15px] font-semibold text-cta-fg disabled:cursor-not-allowed disabled:bg-tn disabled:text-muted"
+              >
+                Usar este endereço
+              </button>
+            }
+          >
+            {camposDoCep}
+            {avisosDaTaxaNoEndereco}
+            {camposDaRua}
+          </JanelaDoPedido>
+        ) : null}
+
+        {taxaAberta ? (
+          <JanelaDoPedido
+            titulo="Taxa de entrega"
+            aoFechar={fecharTaxa}
+            rodape={
+              <button
+                type="button"
+                onClick={fecharTaxa}
+                className="min-h-touch-cta w-full cursor-pointer rounded-13 border-0 bg-cta px-5 text-[15px] font-semibold text-cta-fg"
+              >
+                Pronto
+              </button>
+            }
+          >
+            {rotaFalhou ? (
+              <>
+                <p className="m-0 text-[13.5px] text-ink-2">
+                  Não localizamos esse endereço no mapa. Informe a taxa combinada com o cliente; ela
+                  fica registrada como taxa informada à mão.
+                </p>
+                <div className="max-w-[220px]">
+                  <Input
+                    label="Taxa de entrega (R$)"
+                    value={taxaManual}
+                    onChange={(e) => setTaxaManual(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="Ex.: 8,00"
+                    maxLength={8}
+                    autoFocus
+                  />
+                </div>
+              </>
+            ) : cotacao?.ok ? (
+              <>
+                <p className="m-0 text-[13.5px] text-ink-2">
+                  Calculada: <span className="font-semibold text-ink">{formatBRL(cotacao.taxa)}</span> ·{" "}
+                  {cotacao.distancia_km.toFixed(1).replace(".", ",")} km de rota
+                </p>
+                <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+                  <Input
+                    id={CAMPOS.novaTaxa}
+                    erro={erroDo(CAMPOS.novaTaxa)}
+                    label="Nova taxa (R$)"
+                    value={taxaTrocada}
+                    onChange={(e) => setTaxaTrocada(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="Ex.: 4,00"
+                    maxLength={8}
+                  />
+                  <div id={CAMPOS.motivoDaTroca}>
+                    <SelectMenu
+                      label="Motivo da troca"
+                      valor={motivoDaTroca}
+                      aoMudar={setMotivoDaTroca}
+                      placeholder="Escolha o motivo"
+                      opcoes={MOTIVOS_DE_TROCA_DA_TAXA.map((m) => ({ valor: m, texto: m }))}
+                    />
+                    <ErroDoCampo texto={erroDo(CAMPOS.motivoDaTroca)} />
+                  </div>
+                </div>
+                {motivoDaTroca === "Outro" ? (
+                  <Input
+                    id={CAMPOS.motivoOutro}
+                    erro={erroDo(CAMPOS.motivoOutro)}
+                    label="Descreva o motivo"
+                    value={motivoOutro}
+                    onChange={(e) => setMotivoOutro(e.target.value)}
+                    maxLength={160}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrocandoTaxa(false);
+                    setTaxaTrocada("");
+                    setMotivoDaTroca("");
+                    setMotivoOutro("");
+                    setTaxaAberta(false);
+                  }}
+                  className="min-h-touch cursor-pointer self-start border-0 bg-transparent p-0 text-[13.5px] font-semibold text-ink-2 underline underline-offset-2"
+                >
+                  Manter a taxa calculada
+                </button>
+              </>
+            ) : (
+              <p className="m-0 text-[13.5px] text-ink-2">A taxa aparece quando o endereço estiver completo.</p>
+            )}
+          </JanelaDoPedido>
+        ) : null}
+
         {/* Celular: o pedido fica a um toque, com o total já calculado. */}
         {!colunaAberta ? (
           <div className="fixed inset-x-0 bottom-0 z-[5] border-t border-border-shalon bg-surface px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
@@ -1764,3 +1969,63 @@ export function NovoPedido({
   );
 }
 
+/**
+ * Janela por cima da tela inteira do novo pedido (D-2026-12-19-211): endereço
+ * novo e troca da taxa. Fecha no X, no Esc e clicando fora; o que foi digitado
+ * fica no pedido, e "Cancelar" do endereço devolve o salvo de antes.
+ */
+function JanelaDoPedido({
+  titulo,
+  aoFechar,
+  rodape,
+  children,
+}: {
+  titulo: string;
+  aoFechar: () => void;
+  rodape: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const idDoTitulo = `janela-${titulo.toLowerCase().replace(/\s+/g, "-")}`;
+  return (
+    <div
+      className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4"
+      onKeyDown={(evento) => {
+        if (evento.key !== "Escape") return;
+        evento.stopPropagation();
+        aoFechar();
+      }}
+    >
+      <button
+        type="button"
+        aria-label="Fechar"
+        tabIndex={-1}
+        onClick={aoFechar}
+        className="motion-backdrop-in absolute inset-0 cursor-default border-0 bg-[var(--shalon-scrim-sheet)]"
+      />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idDoTitulo}
+        className="motion-modal-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-20 border border-border-shalon bg-surface shadow-2xl sm:max-w-[640px] sm:rounded-20"
+      >
+        <header className="flex items-center justify-between gap-3 border-b border-border-shalon px-4 py-3 sm:px-5">
+          <h2 id={idDoTitulo} className="m-0 font-display text-[19px] font-bold text-ink">
+            {titulo}
+          </h2>
+          <button
+            type="button"
+            onClick={aoFechar}
+            aria-label="Cancelar"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-11 border-0 bg-transparent text-ink-2 hover:bg-elev"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+              <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
+        </header>
+        <div className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        <footer className="border-t border-border-shalon px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 sm:px-5">{rodape}</footer>
+      </section>
+    </div>
+  );
+}
