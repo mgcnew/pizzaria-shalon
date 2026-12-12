@@ -5904,3 +5904,13 @@ ainda precisa ser aceito…" abaixo do botão: no dia a dia o caixa já sabe. Re
 D-2026-11-19-191; o clique continua levando ao primeiro campo.
 
 **Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`.
+
+## D-2026-12-19-206 — Valores do novo pedido só com item, com o total em destaque
+
+**Pedido (Marcelo, 19/12/2026).** "Subtotal dos itens R$ 0,00" e "Taxa de entrega:
+retirada" ficavam sempre no rodapé, repetindo o que a tela já mostra. Agora não aparece
+nada enquanto o pedido não tem item. Com item: na retirada, só **Total**; na entrega,
+Itens, Entrega e **Total** (ou "R$ X + entrega" enquanto a taxa não é conhecida). Continua
+sendo prévia: o servidor recalcula tudo no lançamento (CLAUDE.md §16).
+
+**Onde foi formalizada:** `pedidos/_ui/NovoPedido.tsx`.

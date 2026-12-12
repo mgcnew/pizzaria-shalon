@@ -693,6 +693,17 @@ export function NovoPedido({
             : cotando
               ? "calculando…"
               : "calculada ao lançar";
+  // A taxa em número, quando já se sabe; nula enquanto calcula ou falhou.
+  const taxaConhecida: number | null =
+    modalidade === "pickup"
+      ? 0
+      : usarTaxaManual && taxaManualValor !== null
+        ? taxaManualValor
+        : usarTrocaDaTaxa && taxaTrocadaValor !== null
+          ? taxaTrocadaValor
+          : cotacao?.ok
+            ? cotacao.taxa
+            : null;
   const enderecoDoResumo =
     logradouro.trim() !== ""
       ? [
@@ -1151,14 +1162,31 @@ export function NovoPedido({
   ) : null;
   const conteudoDoLancamento = (
   <>
-  <div className="flex justify-between text-[14.5px] text-ink-2">
-    <span>Subtotal dos itens</span>
-    <span className="tabular-nums">{formatBRL(subtotal)}</span>
-  </div>
-  <div className="flex justify-between text-[14.5px] text-ink-2">
-    <span>Taxa de entrega</span>
-    <span className="text-[13px]">{textoDaTaxa}</span>
-  </div>
+  {/* Valores só com item no pedido (D-2026-12-19-206): sem item, "R$ 0,00"
+      e "retirada" repetiam o que a tela já mostra. Na retirada, só o total;
+      na entrega, itens + taxa + total. É prévia: o servidor recalcula. */}
+  {itens.length > 0 ? (
+    <div className="flex flex-col gap-1">
+      {modalidade === "delivery" ? (
+        <>
+          <div className="flex justify-between text-[13.5px] text-ink-2">
+            <span>Itens</span>
+            <span className="tabular-nums">{formatBRL(subtotal)}</span>
+          </div>
+          <div className="flex justify-between text-[13.5px] text-ink-2">
+            <span>Entrega</span>
+            <span className="tabular-nums">{textoDaTaxa}</span>
+          </div>
+        </>
+      ) : null}
+      <div className="flex items-baseline justify-between text-ink">
+        <span className="text-[15px] font-semibold">Total</span>
+        <span className="font-display text-[20px] font-bold tabular-nums">
+          {taxaConhecida !== null ? formatBRL(subtotal + taxaConhecida) : `${formatBRL(subtotal)} + entrega`}
+        </span>
+      </div>
+    </div>
+  ) : null}
 
   {erro !== null ? (
     <p
