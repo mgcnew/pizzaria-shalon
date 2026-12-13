@@ -13,7 +13,7 @@ import { EscolherProduto } from "./EscolherProduto";
  * Editar pedido (D-2026-11-01-182, RN-ALT-009).
  *
  * Um lugar só para mudar itens, retirada/entrega, endereço, dados do cliente e
- * forma esperada. Vale na hora, e a justificativa é obrigatória: é ela que dá o
+ * forma esperada. Vale na hora, e o motivo da edição é obrigatório: é ela que dá o
  * controle de quem mudou o quê e por quê.
  *
  * Nenhum valor daqui é autoridade. O total mostrado é uma prévia: o banco mede,
@@ -238,7 +238,7 @@ function Editor({
   const pagamentoMudou = formaEditavel && (formaMudou || trocoPara !== trocoAtual);
 
   const semItens = restantes.length + novos.length === 0;
-  const motivoOk = motivo.trim().length >= 3 && tipo !== null;
+  const motivoOk = tipo !== null;
   const entregaOk =
     !entrega ||
     !remedir ||
@@ -527,7 +527,7 @@ function Editor({
       ) : null}
 
       <fieldset className="m-0 rounded-12 border-[1.5px] border-border-shalon bg-surface p-3">
-        <legend className="px-1 text-[13.5px] font-bold text-ink">Justificativa (obrigatória)</legend>
+        <legend className="px-1 text-[13.5px] font-bold text-ink">Motivo da edição</legend>
         <div className="flex flex-wrap gap-2">
           <Opcao nome={`tipo-${pedido.id}`} marcada={tipo === "customer"} aoEscolher={() => setTipo("customer")}>Cliente pediu</Opcao>
           <Opcao nome={`tipo-${pedido.id}`} marcada={tipo === "mistake"} aoEscolher={() => setTipo("mistake")}>Lançado errado</Opcao>
@@ -542,7 +542,7 @@ function Editor({
             ))}
           </div>
         ) : null}
-        <label className="mb-1 mt-3 block text-[13px] font-semibold text-ink" htmlFor={`motivo-${pedido.id}`}>O que aconteceu</label>
+        <label className="mb-1 mt-3 block text-[13px] font-semibold text-ink" htmlFor={`motivo-${pedido.id}`}>O que aconteceu (opcional)</label>
         <textarea
           id={`motivo-${pedido.id}`}
           rows={2}
@@ -614,7 +614,7 @@ function Editor({
           </button>
         </div>
       ) : null}
-      {!motivoOk ? <p className="m-0 text-[12.5px] text-muted">Preencha a justificativa para salvar.</p> : null}
+      {!motivoOk ? <p className="m-0 text-[12.5px] text-muted">Escolha “Cliente pediu” ou “Lançado errado” para salvar.</p> : null}
     </div>
   );
 }

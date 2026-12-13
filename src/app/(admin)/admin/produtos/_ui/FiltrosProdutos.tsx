@@ -29,6 +29,10 @@ export function FiltrosProdutos({
   situacao: string;
   categorias: readonly CategoriaFiltro[];
 }) {
+  const buscaPendente = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (buscaPendente.current) clearTimeout(buscaPendente.current);
+  }, []);
   const [aberto, setAberto] = useState(false);
   /**
    * Busca e filtros mudam só a query: não há skeleton de rota, e o `next/form`
@@ -74,7 +78,10 @@ export function FiltrosProdutos({
   return (
     <Form
       action="/admin/produtos"
+      replace
+      scroll={false}
       onSubmit={(evento: FormEvent<HTMLFormElement>) => {
+        if (buscaPendente.current) clearTimeout(buscaPendente.current);
         // Enviar o que já está na tela não muda a URL e, portanto, nunca
         // encerraria a espera.
         if (destinoDoFormulario(evento.currentTarget) === `${location.pathname}${location.search}`) {
@@ -100,14 +107,19 @@ export function FiltrosProdutos({
           <path d="m15.3 15.3 4.1 4.1" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
         <label htmlFor="busca-produto" className="sr-only">
-          Buscar produto ou categoria
+          Buscar pelo nome do produto
         </label>
         <input
           id="busca-produto"
           type="search"
           name="busca"
           defaultValue={busca}
-          placeholder="Buscar produto ou categoria"
+          onChange={(evento) => {
+            if (buscaPendente.current) clearTimeout(buscaPendente.current);
+            const formulario = evento.currentTarget.form;
+            buscaPendente.current = setTimeout(() => formulario?.requestSubmit(), 350);
+          }}
+          placeholder="Buscar pelo nome do produto"
           enterKeyHint="search"
           className="min-h-[46px] min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
         />

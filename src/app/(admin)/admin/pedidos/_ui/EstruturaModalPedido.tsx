@@ -8,12 +8,14 @@ export function EstruturaModalPedido({
   subtitulo,
   fecharEm,
   largura = "ampla",
+  lateral = false,
   children,
 }: {
   titulo: string;
   subtitulo?: string;
   fecharEm: string;
   largura?: "regular" | "ampla";
+  lateral?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -56,7 +58,7 @@ export function EstruturaModalPedido({
   }, [fechar]);
 
   return (
-    <div className="fixed inset-0 z-70 flex items-center justify-center p-3 sm:p-6">
+    <div className={lateral ? "fixed inset-0 z-70 flex justify-end" : "fixed inset-0 z-70 flex items-center justify-center p-3 sm:p-6"}>
       <button
         type="button"
         aria-label="Fechar modal"
@@ -70,8 +72,8 @@ export function EstruturaModalPedido({
         aria-modal="true"
         aria-labelledby="modal-pedido-titulo"
         className={[
-          "motion-modal-in relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-18 border border-border-shalon bg-surface shadow-[0_22px_70px_rgb(30_24_20/0.28)]",
-          largura === "ampla" ? "max-w-[900px]" : "max-w-[640px]",
+          "motion-modal-in relative flex w-full flex-col overflow-hidden border-border-shalon bg-surface shadow-[0_22px_70px_rgb(30_24_20/0.28)]",
+          lateral ? "h-dvh max-w-[760px] border-l" : `max-h-[92vh] rounded-18 border ${largura === "ampla" ? "max-w-[900px]" : "max-w-[640px]"}`,
         ].join(" ")}
       >
         <header className="flex shrink-0 items-center gap-3 border-b border-border-shalon px-5 py-4">
@@ -91,7 +93,7 @@ export function EstruturaModalPedido({
             ×
           </button>
         </header>
-        <div className="scrollbar-subtle min-h-0 overflow-y-auto bg-bg p-4 sm:p-5">{children}</div>
+        <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto overscroll-contain bg-bg p-4 pb-[calc(16px+env(safe-area-inset-bottom))] sm:p-5">{children}</div>
       </section>
     </div>
   );

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { formatBRL } from "@/lib/format";
 import { Badge, StatusBadge } from "@/ui/components";
 import { EmptyState } from "@/ui/patterns";
-import { listarProdutos, listarCategorias } from "@/application/catalogo/consultas";
+import { listarPaginaDeProdutos, listarCategorias } from "@/application/catalogo/consultas";
 import { urlDaImagem } from "@/application/publico/consultas";
 import { alternarDisponibilidadeProduto } from "@/application/catalogo/acoes";
 import { TIPOS_PRODUTO, type ProdutoAdmin } from "@/application/catalogo/tipos";
@@ -66,25 +66,21 @@ export async function PainelProdutos({
   categoria,
   situacao,
   podeGerenciar,
+  pagina = 1,
 }: {
   busca: string;
   categoria: string;
   situacao: string;
   podeGerenciar: boolean;
+  pagina?: number;
 }) {
-  const [produtos, categorias] = await Promise.all([listarProdutos(), listarCategorias()]);
-
-  const termo = busca.trim().toLowerCase();
-  const filtrados = produtos.filter((p) => {
-    if (termo && !`${p.nome} ${p.categoria_nome}`.toLowerCase().includes(termo)) return false;
-    if (categoria && p.categoria_id !== categoria) return false;
-    if (situacao === "disponivel" && !p.disponivel) return false;
-    if (situacao === "indisponivel" && p.disponivel) return false;
-    if (situacao === "hoje" && (!p.ativo || p.disponivel_hoje)) return false;
-    if (situacao === "inativo" && p.ativo) return false;
-    if (situacao === "promo" && !p.em_promocao) return false;
-    return true;
-  });
+  const [{ produtos: filtrados, haMais }, categorias] = await Promise.all([
+    listarPaginaDeProdutos({ busca, categoria, situacao, pagina }), listarCategorias(),
+  ]);
+  function linkDaPagina(numero: number) {
+    const params = new URLSearchParams({ busca, categoria, situacao, pagina: String(numero) });
+    return `/admin/produtos?${params}`;
+  }
 
   // A URL do catálogo é pública e determinística; resolver antes do map evita
   // um await por cartão dentro da renderização.
@@ -102,6 +98,9 @@ export async function PainelProdutos({
         categorias={categorias.map((item) => ({ id: item.id, nome: item.name }))}
       />
 
+      <p role="status" className="mb-3 mt-0 text-[12px] text-muted">
+        {filtrados.length} {filtrados.length === 1 ? "produto" : "produtos"} nesta página · Digite o nome para encontrar outros produtos.
+      </p>
       {filtrados.length === 0 ? (
         <EmptyState
           titulo="Nenhum produto neste filtro"
@@ -256,6 +255,13 @@ export async function PainelProdutos({
           })}
         </div>
       )}
+      {pagina > 1 || haMais ? (
+        <nav aria-label="Páginas de produtos" className="mt-4 flex items-center justify-between gap-3">
+          {pagina > 1 ? <Link href={linkDaPagina(pagina - 1)} scroll={false} className="inline-flex min-h-touch items-center rounded-11 border border-border-shalon px-4 text-[14px] text-ink no-underline">← Anterior</Link> : <span />}
+          <span className="text-[13px] text-muted">Página {pagina}</span>
+          {haMais ? <Link href={linkDaPagina(pagina + 1)} scroll={false} className="inline-flex min-h-touch items-center rounded-11 border border-border-shalon px-4 text-[14px] text-ink no-underline">Próxima →</Link> : <span />}
+        </nav>
+      ) : null}
     </div>
   );
 }

@@ -123,6 +123,7 @@ export default async function Page({
 
       {aba === "produtos" ? (
         <PainelProdutos
+          pagina={Math.max(1, Math.min(10000, Number.parseInt(um("pagina"), 10) || 1))}
           busca={um("busca")}
           categoria={um("categoria")}
           situacao={um("situacao")}

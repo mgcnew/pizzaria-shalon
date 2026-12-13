@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useImprimirDocumento } from "@/ui/impressao/useImprimirDocumento";
+import { montarFechamentoDeCaixa } from "@/domain/impressao/cupons";
 import { Button } from "@/ui/components";
 import { Aviso } from "@/ui/patterns";
 import { obterResumoDaSessao } from "@/application/caixa/acoes";
 import type { ResumoDeFechamento } from "@/application/caixa/tipos";
-import { ResumoVisualDoFechamento } from "./ResumoVisualDoFechamento";
+import { relatorioDe, ResumoVisualDoFechamento } from "./ResumoVisualDoFechamento";
 
 /**
  * O fechamento completo de uma sessão dentro do relatório de caixa: dinheiro
@@ -16,25 +19,60 @@ import { ResumoVisualDoFechamento } from "./ResumoVisualDoFechamento";
  * sessões, e buscar o resumo de todas no carregamento seria trabalho jogado fora.
  */
 
-function Carregado({ resumo }: { resumo: ResumoDeFechamento }) {
+function Carregado({ resumo, destinoDasAcoes }: {
+  resumo: ResumoDeFechamento;
+  destinoDasAcoes: HTMLElement | null;
+}) {
   const fechada = resumo.status === "closed";
+  const { imprimir, enviando, erro } = useImprimirDocumento();
+  const conferencia = {
+    fechado: fechada,
+    esperado: resumo.esperado_em_dinheiro,
+    contado: resumo.contado ?? 0,
+    diferenca: resumo.diferenca ?? 0,
+    resumo,
+  };
+  const acoes = (
+    <div className="flex flex-col gap-2">
+      <Button type="button" fullWidth disabled={enviando || !fechada} onClick={() => {
+        const relatorio = relatorioDe(conferencia);
+        if (!fechada || !relatorio) return;
+        void imprimir((largura) => montarFechamentoDeCaixa({
+          ...relatorio,
+          data: new Date(`${resumo.data_operacional}T12:00:00`).toLocaleDateString("pt-BR"),
+        }, largura));
+      }}>
+        {enviando ? "Enviando para a impressora…" : "Reimprimir fechamento"}
+      </Button>
+      {!fechada ? <p className="m-0 text-[13px] text-muted">A reimpressão do fechamento fica disponível após fechar esta sessão.</p> : null}
+      {erro ? <Aviso erro={erro} /> : null}
+    </div>
+  );
   return (
-    <ResumoVisualDoFechamento
-      conferencia={{
-        fechado: fechada,
-        esperado: resumo.esperado_em_dinheiro,
-        contado: resumo.contado ?? 0,
-        diferenca: resumo.diferenca ?? 0,
-        resumo,
-      }}
-      aberto
-      semConferencia={!fechada}
-      idDoDocumento={null}
-    />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="m-0 text-[15px] font-bold text-ink">
+            {new Date(`${resumo.data_operacional}T12:00:00`).toLocaleDateString("pt-BR")}
+          </p>
+          <p className="m-0 mt-1 text-[13px] text-muted">{fechada ? "Sessão fechada" : "Sessão em aberto"}</p>
+        </div>
+      </div>
+      {destinoDasAcoes ? createPortal(acoes, destinoDasAcoes) : acoes}
+      <ResumoVisualDoFechamento
+        conferencia={conferencia}
+        aberto
+        semConferencia={!fechada}
+        idDoDocumento={null}
+      />
+    </div>
   );
 }
 
-export function DetalheDaSessao({ sessaoId }: { sessaoId: string }) {
+export function DetalheDaSessao({ sessaoId, destinoDasAcoes = null }: {
+  sessaoId: string;
+  destinoDasAcoes?: HTMLElement | null;
+}) {
   const [estado, setEstado] = useState<
     { tipo: "carregando" } | { tipo: "erro"; mensagem: string } | { tipo: "pronto"; resumo: ResumoDeFechamento }
   >({ tipo: "carregando" });
@@ -71,76 +109,89 @@ export function DetalheDaSessao({ sessaoId }: { sessaoId: string }) {
       </div>
     );
   }
-  return <Carregado resumo={estado.resumo} />;
+  return <Carregado resumo={estado.resumo} destinoDasAcoes={destinoDasAcoes} />;
 }
 
-const chevron = (
-  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="shrink-0 transition-transform group-open:rotate-180" style={{ width: 18, height: 18 }}>
-    <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+/** Detalhes fora da tabela: o histórico mantém sua posição ao abrir a sessão. */
+function ModalDaSessao({ sessaoId, aoFechar }: { sessaoId: string; aoFechar: () => void }) {
+  const [destinoDasAcoes, setDestinoDasAcoes] = useState<HTMLDivElement | null>(null);
+  const tituloId = useId();
+  const painelRef = useRef<HTMLElement>(null);
+  const fecharRef = useRef<HTMLButtonElement>(null);
 
-/** Celular: o detalhe abre dentro do próprio cartão da sessão. */
-export function DetalheNoCartao({ sessaoId }: { sessaoId: string }) {
-  const [abriu, setAbriu] = useState(false);
-  return (
-    <details
-      className="group mt-3"
-      onToggle={(e) => {
-        if (e.currentTarget.open) setAbriu(true);
-      }}
-    >
-      <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-3 rounded-12 border-[1.5px] border-border-shalon px-3 text-[14px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
-        <span>Ver fechamento completo</span>
-        {chevron}
-      </summary>
-      <div className="pt-3">{abriu ? <DetalheDaSessao sessaoId={sessaoId} /> : null}</div>
-    </details>
+  useEffect(() => {
+    const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    fecharRef.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = overflowAnterior;
+      focoAnterior?.focus({ preventScroll: true });
+    };
+  }, []);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex justify-end" onKeyDown={(evento) => {
+      evento.stopPropagation();
+      if (evento.key === "Escape") { evento.preventDefault(); aoFechar(); }
+      if (evento.key !== "Tab") return;
+      const focaveis = Array.from(painelRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"], summary',
+      ) ?? []).filter((el) => el.getClientRects().length > 0);
+      const primeiro = focaveis[0];
+      const ultimo = focaveis.at(-1);
+      if (evento.shiftKey && document.activeElement === primeiro) {
+        evento.preventDefault(); ultimo?.focus();
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault(); primeiro?.focus();
+      }
+    }}>
+      <button type="button" tabIndex={-1} aria-label="Fechar detalhes da sessão" onClick={aoFechar} className="motion-backdrop-in absolute inset-0 cursor-default border-0 bg-[var(--shalon-scrim-sheet)]" />
+      <section ref={painelRef} role="dialog" aria-modal="true" aria-labelledby={tituloId} className="motion-modal-in relative flex h-dvh w-full max-w-[760px] flex-col border-l border-border-shalon bg-bg shadow-2xl">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-shalon bg-surface px-5 py-4">
+          <h2 id={tituloId} className="m-0 font-display text-[20px] font-bold text-ink">Detalhes da sessão do caixa</h2>
+          <button ref={fecharRef} type="button" aria-label="Fechar detalhes da sessão" onClick={aoFechar} className="min-h-touch min-w-touch cursor-pointer rounded-11 border border-border-shalon bg-surface text-[24px] text-ink">×</button>
+        </header>
+        <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(16px+env(safe-area-inset-bottom))] sm:p-6">
+          <DetalheDaSessao sessaoId={sessaoId} destinoDasAcoes={destinoDasAcoes} />
+        </div>
+        <footer className="shrink-0 border-t border-border-shalon bg-surface px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-4 sm:px-6">
+          <div ref={setDestinoDasAcoes} />
+        </footer>
+      </section>
+    </div>,
+    document.querySelector<HTMLElement>("[data-painel]") ?? document.body,
   );
 }
 
-/**
- * Telas maiores: a linha da tabela ganha um botão e, aberta, uma linha extra
- * de largura total logo abaixo. `children` são as células da linha, já
- * montadas pelo servidor.
- */
-export function LinhaExpansivel({
-  sessaoId,
-  colunas,
-  children,
-}: {
+export function DetalheNoCartao({ sessaoId }: { sessaoId: string }) {
+  const [aberta, setAberta] = useState(false);
+  return (
+    <div className="mt-3">
+      <button type="button" aria-haspopup="dialog" aria-expanded={aberta} onClick={() => setAberta(true)} className="flex min-h-touch w-full cursor-pointer items-center justify-between gap-3 rounded-12 border-[1.5px] border-border-shalon px-3 text-[14px] font-semibold text-ink">
+        Ver detalhes <span aria-hidden="true">→</span>
+      </button>
+      {aberta ? <ModalDaSessao sessaoId={sessaoId} aoFechar={() => setAberta(false)} /> : null}
+    </div>
+  );
+}
+
+/** Mantém as células do servidor e abre os detalhes sem expandir a linha. */
+export function LinhaExpansivel({ sessaoId, children }: {
   sessaoId: string;
   colunas: number;
   children: ReactNode;
 }) {
   const [aberta, setAberta] = useState(false);
   return (
-    <>
-      <tr>
-        {children}
-        <td className="border-b border-border-shalon py-2 pl-2 align-top">
-          <button
-            type="button"
-            aria-expanded={aberta}
-            onClick={() => setAberta((v) => !v)}
-            className="motion-interactive inline-flex min-h-touch items-center gap-1 whitespace-nowrap rounded-11 border-[1.5px] border-border-shalon px-[11px] text-[13px] font-semibold text-ink transition-colors hover:border-brand-orange"
-          >
-            {aberta ? "Recolher" : "Ver tudo"}
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={`shrink-0 transition-transform ${aberta ? "rotate-180" : ""}`} style={{ width: 16, height: 16 }}>
-              <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </td>
-      </tr>
-      {aberta ? (
-        <tr>
-          <td colSpan={colunas + 1} className="border-b border-border-shalon bg-elev p-3">
-            <div className="mx-auto max-w-[720px]">
-              <DetalheDaSessao sessaoId={sessaoId} />
-            </div>
-          </td>
-        </tr>
-      ) : null}
-    </>
+    <tr>
+      {children}
+      <td className="border-b border-border-shalon py-2 pl-2 align-top">
+        <button type="button" aria-haspopup="dialog" aria-expanded={aberta} onClick={() => setAberta(true)} className="motion-interactive inline-flex min-h-touch cursor-pointer items-center gap-2 whitespace-nowrap rounded-11 border-[1.5px] border-border-shalon px-[11px] text-[13px] font-semibold text-ink transition-colors hover:border-brand-orange">
+          Ver detalhes <span aria-hidden="true">→</span>
+        </button>
+        {aberta ? <ModalDaSessao sessaoId={sessaoId} aoFechar={() => setAberta(false)} /> : null}
+      </td>
+    </tr>
   );
 }

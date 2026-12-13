@@ -85,6 +85,7 @@ export function ModalPedido({
 
   return (
     <EstruturaModalPedido
+      lateral
       titulo={`Detalhes do pedido #${pedido.numero}`}
       subtitulo={subtitulo}
       fecharEm={fecharEm}

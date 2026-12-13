@@ -39,6 +39,28 @@ export const listarProdutos = cache(
   (): Promise<ProdutoAdmin[]> => rpc<ProdutoAdmin>("catalogo_produtos_admin"),
 );
 
+/** Listagem curta da página de produtos; filtros são aplicados antes do limite. */
+export async function listarPaginaDeProdutos({ busca, categoria, situacao, pagina }: {
+  busca: string; categoria: string; situacao: string; pagina: number;
+}): Promise<{ produtos: ProdutoAdmin[]; haMais: boolean }> {
+  const supabase = await getSupabaseServerClient();
+  let consulta = supabase.rpc("catalogo_produtos_admin")
+    .order("categoria_nome").order("ordem").order("nome").order("id");
+  const termo = busca.trim().slice(0, 160);
+  if (termo) consulta = consulta.ilike("nome", `%${termo.replace(/[\\%_]/g, "\\$&")}%`);
+  if (categoria) consulta = consulta.eq("categoria_id", categoria);
+  if (situacao === "disponivel") consulta = consulta.eq("disponivel", true);
+  if (situacao === "indisponivel") consulta = consulta.eq("disponivel", false);
+  if (situacao === "hoje") consulta = consulta.eq("ativo", true).eq("disponivel_hoje", false);
+  if (situacao === "inativo") consulta = consulta.eq("ativo", false);
+  if (situacao === "promo") consulta = consulta.eq("em_promocao", true);
+  const inicio = (pagina - 1) * 12;
+  const { data, error } = await consulta.range(inicio, inicio + 12);
+  if (error) throw error;
+  const produtos = (data ?? []) as ProdutoAdmin[];
+  return { produtos: produtos.slice(0, 12), haMais: produtos.length > 12 };
+}
+
 export const listarVariacoes = cache(
   (produtoId: string): Promise<VariacaoAdmin[]> =>
     rpc<VariacaoAdmin>("catalogo_variacoes_admin", { p_product_id: produtoId }),

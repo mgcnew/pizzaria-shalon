@@ -185,7 +185,7 @@ const edicaoSchema = z
     versao: z.string().min(10).max(40),
     motivo_tipo: z.enum(["customer", "mistake"]),
     canal: z.enum(["whatsapp", "phone", "counter"]).nullish(),
-    motivo: z.string().trim().min(3).max(400),
+    motivo: z.string().trim().max(400).default(""),
     itens: z
       .array(
         z.union([
@@ -236,14 +236,21 @@ export type ResultadoEdicao =
     };
 
 /**
- * Edita um pedido e vale na hora (RN-ALT-009). A justificativa é obrigatória, e
- * é o banco que recusa sem ela. Mede a rota aqui, como no balcão, e não inventa
+ * Edita um pedido e vale na hora (RN-ALT-009). O tipo do motivo é obrigatório;
+ * o texto livre é opcional. Mede a rota aqui, como no balcão, e não inventa
  * distância nem taxa quando a medição falha (CLAUDE.md §20).
  */
 export async function editarPedido(entrada: unknown): Promise<ResultadoEdicao> {
   const validado = edicaoSchema.safeParse(entrada);
   if (!validado.success) return { ok: false, erro: "Confira os dados e a justificativa da edição." };
   const { pedido_id, endereco, ...dados } = validado.data;
+  // Preserva no histórico a escolha explícita, mesmo sem observação adicional.
+  // O banco exige um motivo textual com ao menos três caracteres.
+  if (dados.motivo.length < 3) {
+    const rotulo = dados.motivo_tipo === "customer" ? "Cliente pediu" : "Lançado errado";
+    dados.motivo = dados.motivo ? `${rotulo}: ${dados.motivo}` : rotulo;
+  }
+
 
   let enderecoParaBanco: Record<string, unknown> | null = null;
   let rota: { distancia_km: number; provedor: string } | null = null;
