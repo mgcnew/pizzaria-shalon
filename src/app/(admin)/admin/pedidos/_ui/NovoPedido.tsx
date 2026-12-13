@@ -24,7 +24,7 @@ import {
 import type { FormaDePagamento } from "@/application/checkout/tipos";
 import { EscolherProduto } from "./EscolherProduto";
 import { ResumoDoPedido } from "./ResumoDoPedido";
-import { AtalhosDoCliente, EnderecosSalvos, ResumoDoCliente, descreverEndereco } from "./ClienteNoBalcao";
+import { AtalhosDoCliente, EnderecosSalvos, ResumoDoCliente } from "./ClienteNoBalcao";
 
 export type EtapaNovoPedido = "cliente" | "itens" | "pagamento";
 
@@ -108,7 +108,6 @@ export function NovoPedido({
   // Tela inteira: onde o detalhe do item abre, se está aberto, e (no
   // celular) se o pedido está à vista no lugar do cardápio.
   const [destinoDoDetalhe, setDestinoDoDetalhe] = useState<HTMLDivElement | null>(null);
-  const [detalheAberto, setDetalheAberto] = useState(false);
   const [pedidoNoCelular, setPedidoNoCelular] = useState(false);
   const [etapaInterna, setEtapaInterna] = useState<EtapaNovoPedido>("cliente");
   const etapa = etapaAtual ?? etapaInterna;
@@ -432,6 +431,11 @@ export function NovoPedido({
       const preferido = dados.enderecos[0];
       if (agora.modalidade === "delivery" && agora.logradouro.trim() === "" && preferido) {
         aplicarEndereco(preferido);
+        if (telaCheia) {
+          salvoAntesDoNovo.current = preferido.id;
+          setEnderecoAberto(true);
+          setAnterioresAbertos(false);
+        }
       }
       const habitual = dados.pagamento_habitual;
       if (agora.formaId === "" && habitual && agora.formas.some((f) => f.id === habitual.forma_id)) {
@@ -1205,7 +1209,7 @@ export function NovoPedido({
           className={[
             "grid items-start gap-3",
             modalidade === "delivery"
-              ? "md:grid-cols-[minmax(180px,240px)_auto_minmax(0,1fr)_150px]"
+              ? "md:grid-cols-[minmax(180px,240px)_auto_minmax(0,1fr)_minmax(280px,320px)]"
               : "md:grid-cols-[minmax(180px,240px)_auto_minmax(0,1fr)]",
           ].join(" ")}
         >
@@ -1267,41 +1271,15 @@ export function NovoPedido({
                 Anteriores
               </button>
             ) : null}
-            {anterioresAbertos && temAnteriores ? (
-              <div
-                role="dialog"
-                aria-label="Pedidos anteriores do cliente"
-                className="absolute right-0 top-full z-30 mt-2 w-[min(440px,calc(100vw-32px))] rounded-14 border border-border-shalon bg-surface p-4 shadow-[0_16px_40px_rgb(30_24_20/0.16)]"
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    e.stopPropagation();
-                    setAnterioresAbertos(false);
-                  }
-                }}
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="m-0 text-[14px] font-bold text-ink">Pedidos anteriores</p>
-                  <button
-                    type="button"
-                    onClick={() => setAnterioresAbertos(false)}
-                    aria-label="Fechar"
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-10 border-0 bg-transparent text-ink-2 hover:bg-elev"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]">
-                      <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
-                  </button>
-                </div>
-                {atalhosNoPopup}
-              </div>
-            ) : null}
+
           </div>
           {modalidade === "delivery" ? (
             <div>
               <span className={rotuloDaFaixa}>Taxa de entrega</span>
+              <div className="flex items-stretch gap-2">
               <p
                 role="status"
-                className="m-0 flex min-h-[50px] items-center rounded-12 border border-border-shalon bg-elev px-[14px] text-[16px] tabular-nums text-ink"
+                className="m-0 flex min-w-0 flex-1 min-h-[50px] items-center rounded-12 border border-border-shalon bg-elev px-[14px] text-[16px] tabular-nums text-ink"
               >
                 {cotando ? (
                   <span className="text-[14px] text-muted">calculando…</span>
@@ -1311,6 +1289,18 @@ export function NovoPedido({
                   <span className="text-muted">R$ —</span>
                 )}
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  salvoAntesDoNovo.current = enderecoSalvoId;
+                  setEnderecoAberto(true);
+                }}
+                className="motion-interactive inline-flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-12 border border-border-shalon bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-elev"
+              >
+                {enderecoDoResumo !== null ? "Ver endereço" : "+ Inserir endereço"}
+              </button>
+              </div>
+              <ErroDoCampo texto={enderecoAberto ? null : (erroDo(CAMPOS.rua) ?? erroDo(CAMPOS.numero) ?? erroDo(CAMPOS.bairro) ?? erroDo(CAMPOS.cidade) ?? erroDo(CAMPOS.uf))} />
               {/* Trocar ou informar a taxa fica junto dela (D-2026-12-19-211). */}
               {contexto?.podeInformarTaxa && (cotacao?.ok || rotaFalhou) && !cotando ? (
                 <button
@@ -1336,72 +1326,8 @@ export function NovoPedido({
         ) : null}
       </div>
 
-      {modalidade === "delivery" ? (
-        <div className="flex flex-col gap-2 border-t border-border-shalon p-4">
-          <span className="text-[14px] font-semibold text-ink">Endereço de entrega</span>
-          {/* Só o endereço da vez e, ao lado, "Novo endereço" (D-2026-12-19-211).
-              Com mais de um salvo, o próprio endereço vira a lista para trocar. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-            <div className="min-w-0 flex-1">
-              {reconhecido !== null && !bloqueado && reconhecido.enderecos.length > 1 ? (
-                <SelectMenu
-                  label="Endereço de entrega"
-                  labelOculto
-                  valor={enderecoSalvoId ?? (enderecoDoResumo !== null ? "__digitado" : "")}
-                  aoMudar={(valor) => {
-                    const e = reconhecido.enderecos.find((x) => x.id === valor);
-                    if (e) aplicarEndereco(e);
-                  }}
-                  placeholder="Escolha o endereço"
-                  opcoes={[
-                    ...reconhecido.enderecos.map((e) => ({
-                      valor: e.id,
-                      texto: `${descreverEndereco(e)}${e.preferido ? " · preferido" : ""}`,
-                    })),
-                    ...(enderecoSalvoId === null && enderecoDoResumo !== null
-                      ? [{ valor: "__digitado", texto: `${enderecoDoResumo} · novo` }]
-                      : []),
-                  ]}
-                />
-              ) : enderecoDoResumo !== null ? (
-                <p className="m-0 flex min-h-[50px] items-center rounded-12 border border-border-shalon bg-surface px-[14px] text-[15px] text-ink">
-                  <span className="min-w-0 truncate">
-                    {enderecoDoResumo}
-                    {cidade.trim() !== "" ? <span className="text-ink-2"> · {cidade.trim()}{uf.trim() !== "" ? `/${uf.trim()}` : ""}</span> : null}
-                  </span>
-                </p>
-              ) : (
-                <p className="m-0 flex min-h-[50px] items-center rounded-12 border border-dashed border-border-shalon px-[14px] text-[14px] text-muted">
-                  Nenhum endereço ainda
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                salvoAntesDoNovo.current = enderecoSalvoId;
-                if (enderecoSalvoId !== null) aplicarEndereco(null);
-                setEnderecoAberto(true);
-              }}
-              className="motion-interactive inline-flex min-h-[50px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-12 border border-border-shalon bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-elev"
-            >
-              <span aria-hidden="true" className="text-[17px] leading-none">+</span>
-              {enderecoDoResumo !== null || (reconhecido?.enderecos.length ?? 0) > 0 ? "Novo endereço" : "Inserir endereço"}
-            </button>
-            {enderecoDoResumo !== null && enderecoSalvoId === null ? (
-              <button
-                type="button"
-                onClick={() => {
-                  salvoAntesDoNovo.current = null;
-                  setEnderecoAberto(true);
-                }}
-                className="min-h-[50px] shrink-0 cursor-pointer rounded-12 border-0 bg-transparent px-3 text-[13.5px] font-semibold text-ink-2 underline underline-offset-2 hover:text-ink"
-              >
-                Editar
-              </button>
-            ) : null}
-          </div>
-          <ErroDoCampo texto={enderecoAberto ? null : (erroDo(CAMPOS.rua) ?? erroDo(CAMPOS.numero) ?? erroDo(CAMPOS.bairro) ?? erroDo(CAMPOS.cidade) ?? erroDo(CAMPOS.uf))} />
+      {modalidade === "delivery" && (cotacao?.ok && cotacao.exige_aprovacao || cotacao && !cotacao.ok) ? (
+        <div className="flex flex-col gap-2 px-4 pb-4">
           {/* Só o que muda o pedido: distância acima do raio, fora de área,
               mapa sem rota. A taxa em si está no campo ao lado do nome. */}
           {cotacao?.ok && cotacao.exige_aprovacao ? (
@@ -1601,7 +1527,7 @@ export function NovoPedido({
   }
 
   if (telaCheia) {
-    const colunaAberta = detalheAberto || pedidoNoCelular;
+    const colunaAberta = pedidoNoCelular;
     return (
       <div className="fixed inset-0 z-[75] flex flex-col bg-bg" onKeyDown={aoTeclarNaTela}>
         <header className="flex min-h-[64px] shrink-0 items-center gap-2 border-b border-border-shalon bg-surface px-2 sm:gap-3 sm:px-5">
@@ -1651,24 +1577,18 @@ export function NovoPedido({
             <EscolherProduto
               aoAdicionar={(item) => setItens((lista) => [...lista, item])}
               destinoDoDetalhe={destinoDoDetalhe}
-              aoMudarDetalhe={setDetalheAberto}
             />
           </section>
 
-          {/* O PEDIDO, ou o detalhe do item que está sendo montado. No celular
-              abre por cima do cardápio. */}
+          {/* O pedido permanece visível; a montagem abre em um modal lateral.
+              No celular, a lista do pedido abre por cima do cardápio. */}
           <aside
-            aria-label={detalheAberto ? "Montar item" : "Pedido"}
+            aria-label="Pedido"
             className={[
               "min-h-0 flex-col border-l border-border-shalon bg-bg lg:static lg:flex",
               colunaAberta ? "fixed inset-x-0 bottom-0 top-[64px] z-10 flex" : "hidden",
             ].join(" ")}
           >
-            <div
-              ref={setDestinoDoDetalhe}
-              className={detalheAberto ? "scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-3 sm:p-4" : "hidden"}
-            />
-            {!detalheAberto ? (
               <>
                 <div className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
                   <div className="flex items-center justify-between gap-2">
@@ -1696,10 +1616,29 @@ export function NovoPedido({
                   <div>{conteudoDoLancamento}</div>
                 </div>
               </>
-            ) : null}
           </aside>
         </div>
         </div>
+
+        <div ref={setDestinoDoDetalhe} />
+
+        {anterioresAbertos && temAnteriores ? (
+          <JanelaDoPedido
+            titulo="Pedidos anteriores"
+            aoFechar={() => setAnterioresAbertos(false)}
+            rodape={
+              <button
+                type="button"
+                onClick={() => setAnterioresAbertos(false)}
+                className="min-h-touch-cta w-full cursor-pointer rounded-13 border-0 bg-cta px-5 text-[15px] font-semibold text-cta-fg"
+              >
+                Voltar ao pedido
+              </button>
+            }
+          >
+            {atalhosNoPopup}
+          </JanelaDoPedido>
+        ) : null}
 
         {enderecoAberto ? (
           <JanelaDoPedido
@@ -1724,6 +1663,13 @@ export function NovoPedido({
               </button>
             }
           >
+            {reconhecido !== null && !bloqueado && reconhecido.enderecos.length > 0 ? (
+              <EnderecosSalvos
+                enderecos={reconhecido.enderecos}
+                selecionado={enderecoSalvoId}
+                aoEscolher={aplicarEndereco}
+              />
+            ) : null}
             {camposDoCep}
             {avisosDaTaxaNoEndereco}
             {camposDaRua}

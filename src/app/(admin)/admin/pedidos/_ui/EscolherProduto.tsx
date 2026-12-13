@@ -375,7 +375,10 @@ export function EscolherProduto({
 
   return (
     <div className={lateral ? "" : "rounded-12 border border-border-shalon bg-elev p-3"}>
-      {lateral && painel !== null && destinoDoDetalhe ? createPortal(painel, destinoDoDetalhe) : null}
+      {lateral && painel !== null && destinoDoDetalhe ? createPortal(
+        <MontagemLateral aoFechar={recomecar}>{painel}</MontagemLateral>,
+        destinoDoDetalhe,
+      ) : null}
       <label htmlFor="busca-produto" className="mb-[6px] block text-[13.5px] font-semibold text-ink">
         {categoria !== null ? `Filtrar em ${categoria.nome}` : "Procurar produto"}
       </label>
@@ -492,6 +495,57 @@ export function EscolherProduto({
       ) : buscando && !ocupado ? (
         <p className="m-0 mt-2 text-[13px] text-ink-2">Nada encontrado para “{termo}”.</p>
       ) : null}
+    </div>
+  );
+}
+
+/** Montagem ampla sobre o pedido, sem ocupar a coluna dos itens. */
+function MontagemLateral({ children, aoFechar }: { children: React.ReactNode; aoFechar: () => void }) {
+  const painelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflowAnterior;
+      focoAnterior?.focus({ preventScroll: true });
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-[90] flex justify-end" onKeyDown={(evento) => {
+      evento.stopPropagation();
+      if (evento.key === "Escape") {
+        evento.stopPropagation();
+        aoFechar();
+      }
+      if (evento.key !== "Tab") return;
+      const focaveis = Array.from(painelRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]',
+      ) ?? []).filter((el) => el.getClientRects().length > 0);
+      const primeiro = focaveis[0];
+      const ultimo = focaveis.at(-1);
+      if (evento.shiftKey && document.activeElement === primeiro) {
+        evento.preventDefault(); ultimo?.focus();
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault(); primeiro?.focus();
+      }
+    }}>
+      <button type="button" tabIndex={-1} aria-label="Fechar montagem" onClick={aoFechar} className="motion-backdrop-in absolute inset-0 cursor-default border-0 bg-[var(--shalon-scrim-sheet)]" />
+      <section
+        ref={painelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Montar item do pedido"
+        className="motion-modal-in relative flex h-dvh w-full max-w-[680px] flex-col border-l border-border-shalon bg-bg shadow-2xl"
+      >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-shalon bg-surface px-5 py-3">
+          <h2 className="m-0 font-display text-[20px] font-bold text-ink">Montar item</h2>
+          <button type="button" aria-label="Fechar montagem" onClick={aoFechar} className="min-h-touch min-w-touch cursor-pointer rounded-11 border border-border-shalon bg-surface text-[24px] text-ink">×</button>
+        </header>
+        <div className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(16px+env(safe-area-inset-bottom))] sm:p-6">{children}</div>
+      </section>
     </div>
   );
 }
