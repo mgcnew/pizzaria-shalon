@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type MouseEvent } from "react";
+import { useId, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { MENU_ADMIN, rotaBloqueada } from "@/ui/navegacao";
 import { IndicadorDeNavegacao } from "./IndicadorDeNavegacao";
 
@@ -124,8 +125,31 @@ export function MenuLateralAdmin({
   // Item bloqueado tocado: a explicação aparece logo abaixo dele.
   const [explicando, setExplicando] = useState<string | null>(null);
 
+  const tooltipId = useId();
+  const [tooltip, setTooltip] = useState<{ texto: string; x: number; y: number } | null>(null);
+  function mostrarTooltip(elemento: HTMLElement, texto: string) {
+    const caixa = elemento.getBoundingClientRect();
+    setTooltip({ texto, x: caixa.right + 10, y: caixa.top + caixa.height / 2 });
+  }
+  function eventosTooltip(texto: string) {
+    return {
+      onMouseEnter: (evento: MouseEvent<HTMLElement>) => mostrarTooltip(evento.currentTarget, texto),
+      onMouseLeave: () => setTooltip(null),
+      onFocus: (evento: React.FocusEvent<HTMLElement>) => mostrarTooltip(evento.currentTarget, texto),
+      onBlur: () => setTooltip(null),
+      onKeyDown: (evento: React.KeyboardEvent<HTMLElement>) => { if (evento.key === "Escape") setTooltip(null); },
+      "aria-describedby": tooltip?.texto === texto ? tooltipId : undefined,
+    };
+  }
+
   return (
-    <div className="sidebar-menu scrollbar-hidden flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 [@media(max-height:720px)]:gap-0 [@media(max-height:720px)]:py-2">
+    <>
+    {tooltip ? createPortal(
+      <span id={tooltipId} role="tooltip" style={{ left: tooltip.x, top: tooltip.y }} className="pointer-events-none fixed z-[100] -translate-y-1/2 whitespace-nowrap rounded-8 bg-ink px-3 py-2 text-[12px] font-medium text-surface shadow-toast">
+        {tooltip.texto}
+      </span>, document.body,
+    ) : null}
+    <div onScroll={() => setTooltip(null)} className="sidebar-menu scrollbar-hidden flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 [@media(max-height:720px)]:gap-0 [@media(max-height:720px)]:py-2">
       {GRUPOS.map((grupo) => {
         const itens = MENU_ADMIN.filter(
           (item) => grupo.rotas.some((rota) => rota === item.href) && !excluir.includes(item.href),
@@ -159,7 +183,7 @@ export function MenuLateralAdmin({
                   <div key={item.href}>
                     <button
                       type="button"
-                      title={`${item.nome} — acesso restrito`}
+                      {...eventosTooltip(`${item.nome} — acesso restrito`)}
                       aria-label={`${item.nome} — acesso restrito`}
                       aria-disabled="true"
                       aria-expanded={explicando === item.href}
@@ -198,9 +222,12 @@ export function MenuLateralAdmin({
                 <Link
                   key={item.href}
                   href={item.href}
-                  title={item.nome}
+                  {...eventosTooltip(item.nome)}
                   aria-label={item.nome}
-                  {...(aoClicarEmLink ? { onClick: aoClicarEmLink } : {})}
+                  onClick={(evento) => {
+                    setTooltip(null);
+                    aoClicarEmLink?.(evento);
+                  }}
                   aria-current={ativo ? "page" : undefined}
                   className={[
                     "motion-interactive group flex min-h-touch items-center gap-2.5 rounded-10 border-l-[3px] px-2.5 py-2 text-[13.5px] transition-colors [@media(max-height:720px)]:py-1.5",
@@ -229,5 +256,6 @@ export function MenuLateralAdmin({
         );
       })}
     </div>
+    </>
   );
 }

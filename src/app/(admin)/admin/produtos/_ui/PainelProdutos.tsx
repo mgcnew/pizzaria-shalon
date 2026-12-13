@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ImagemCatalogo } from "@/ui/components/ImagemCatalogo";
 import Link from "next/link";
 import { formatBRL } from "@/lib/format";
 import { Badge, StatusBadge } from "@/ui/components";
@@ -142,7 +142,7 @@ export async function PainelProdutos({
                 <div role="cell" className="min-w-0 lg:flex lg:items-center lg:gap-3 lg:px-3 lg:py-2.5">
                   <div className="relative aspect-[5/2] w-full shrink-0 overflow-hidden bg-elev lg:h-12 lg:w-12 lg:rounded-10 lg:aspect-square">
                     {imagem ? (
-                      <Image
+                      <ImagemCatalogo uso="miniatura"
                         src={imagem}
                         alt={p.nome}
                         fill

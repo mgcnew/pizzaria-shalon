@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ImagemCatalogo } from "@/ui/components/ImagemCatalogo";
 import { useState } from "react";
 
 /**
@@ -70,7 +70,7 @@ export function SeletorDeImagem({
           style={{ aspectRatio: proporcao }}
         >
           {atual ? (
-            <Image
+            <ImagemCatalogo uso="miniatura"
               src={atual.url}
               alt={`Prévia: ${atual.nome}`}
               fill
@@ -117,7 +117,7 @@ export function SeletorDeImagem({
               quadrada={proporcao === "1 / 1"}
               exigida={obrigatorio}
             >
-              <Image src={o.url} alt="" fill sizes="96px" className="object-cover" />
+              <ImagemCatalogo uso="miniatura" src={o.url} alt="" fill sizes="96px" className="object-cover" />
             </Miniatura>
           ))}
         </div>

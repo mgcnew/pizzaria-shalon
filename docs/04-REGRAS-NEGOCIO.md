@@ -160,7 +160,7 @@ Adicionais podem ter preço por tamanho e regras de compatibilidade.
 O mesmo adicional funciona como seleção única por tipo, não como quantidade repetida do mesmo adicional.
 
 ### RN-ADD-004
-O limite de adicionais pode ser configurado por produto/grupo ou inexistir.
+O limite de adicionais pode ser configurado por produto/grupo ou inexistir. Em produtos com ingredientes inclusos, o limite cadastrado é um teto: À sua escolha permite até 5 ingredientes e X-tudo até 6. Ao atingir o limite, é necessário remover um ingrediente para escolher outro; não existe excedente pago. A massa não conta nesse limite. Regra aprovada em 13/12/2026, substituindo D-2026-10-15-129 para novos pedidos.
 
 ### RN-ADD-005
 Em pizza meio a meio, adicionais aplicam-se à pizza inteira, nunca a apenas uma metade na V1.

@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { getSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { obterSessaoInterna } from "@/application/auth/sessao";
 import { logger } from "@/lib/logger";
+import { gerarMiniaturas } from "./miniaturas";
+import { arquivosDaImagem, caminhoDaMiniatura, temMiniaturas } from "@/lib/imagensCatalogo";
 import type { EstadoFormulario } from "@/application/catalogo/tipos";
 
 /**
@@ -53,6 +55,7 @@ type Otimizada = {
 async function otimizar(
   arquivo: File,
   uso: "product" | "banner",
+  preservarWebp = false,
 ): Promise<{ ok: true; imagem: Otimizada } | { ok: false; erro: string }> {
   if (arquivo.size === 0) return { ok: false, erro: "Escolha um arquivo de imagem." };
   if (arquivo.size > LIMITE_ENTRADA) {
@@ -75,6 +78,11 @@ async function otimizar(
   }
   if (!meta.width || !meta.height) {
     return { ok: false, erro: "Não foi possível ler as dimensões da imagem." };
+  }
+
+  // Fotos antigas já processadas preservam exatamente os bytes do detalhe.
+  if (preservarWebp && meta.format === "webp" && meta.width <= LARGURA_MAXIMA[uso] && !meta.orientation) {
+    return { ok: true, imagem: { bytes: entrada, largura: meta.width, altura: meta.height, mime: "image/webp", extensao: "webp" } };
   }
 
   const saida = await sharp(entrada)
@@ -106,18 +114,21 @@ async function otimizar(
 async function enviar(
   arquivo: File,
   uso: "product" | "banner",
+  preservarWebp = false,
 ): Promise<{ ok: true; assetId: string } | { ok: false; erro: string }> {
-  const otimizada = await otimizar(arquivo, uso);
+  const otimizada = await otimizar(arquivo, uso, preservarWebp);
   if (!otimizada.ok) return otimizada;
 
   const supabase = await getSupabaseServerClient();
   const sessao = await obterSessaoInterna();
-  const caminho = `${uso === "banner" ? "banners" : "produtos"}/${randomUUID()}.${otimizada.imagem.extensao}`;
+  const caminho = `${uso === "banner" ? "banners" : "produtos/responsivo-v1"}/${randomUUID()}${uso === "product" ? `-w${otimizada.imagem.largura}` : ""}.${otimizada.imagem.extensao}`;
+  const miniaturas = uso === "product" ? await gerarMiniaturas(otimizada.imagem.bytes) : [];
 
   const { error: erroUpload } = await supabase.storage
     .from(BUCKET)
     .upload(caminho, otimizada.imagem.bytes, {
       contentType: otimizada.imagem.mime,
+      cacheControl: "31536000",
       upsert: false,
     });
 
@@ -127,6 +138,19 @@ async function enviar(
       ok: false,
       erro: "Não foi possível enviar a imagem. Verifique se você tem permissão de catálogo.",
     };
+  }
+
+  // Só publica a referência depois que todas as versões estiverem disponíveis.
+  for (const miniatura of miniaturas) {
+    const { error: erroMiniatura } = await supabase.storage.from(BUCKET)
+      .upload(caminhoDaMiniatura(caminho, miniatura.largura), miniatura.bytes, {
+        contentType: "image/webp", cacheControl: "31536000", upsert: false,
+      });
+    if (erroMiniatura) {
+      await supabase.storage.from(BUCKET).remove(arquivosDaImagem(caminho));
+      logger.error("midia:miniatura", { code: erroMiniatura.name });
+      return { ok: false, erro: "Não foi possível gerar todas as miniaturas. A foto anterior foi mantida." };
+    }
   }
 
   const { data, error } = await supabase
@@ -146,7 +170,7 @@ async function enviar(
     .single();
 
   if (error) {
-    await supabase.storage.from(BUCKET).remove([caminho]);
+    await supabase.storage.from(BUCKET).remove(arquivosDaImagem(caminho));
     logger.error("midia:referencia", { code: (error as { code?: string }).code });
     return { ok: false, erro: "A imagem foi processada, mas não pôde ser registrada." };
   }
@@ -234,7 +258,7 @@ async function removerAsset(assetId: string): Promise<void> {
     return;
   }
   const caminho = (data as { storage_path: string } | null)?.storage_path;
-  if (caminho) await supabase.storage.from(BUCKET).remove([caminho]);
+  if (caminho) await supabase.storage.from(BUCKET).remove(arquivosDaImagem(caminho));
 }
 
 /**
@@ -280,4 +304,32 @@ export async function descartarImagem(form: FormData): Promise<void> {
 export async function urlPublica(caminho: string): Promise<string> {
   const supabase = await getSupabaseServerClient();
   return supabase.storage.from(BUCKET).getPublicUrl(caminho).data.publicUrl;
+}
+
+/** Adapta uma foto existente, por produto, preservando o asset anterior para recuperação. */
+export async function otimizarFotoExistente(_estado: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+  const produtoId = String(form.get("produto_id") ?? "");
+  if (!/^[a-f0-9-]{36}$/i.test(produtoId)) return { erro: "Produto inválido." };
+  const sessao = await obterSessaoInterna();
+  if (!sessao?.permissoes.includes("catalog.manage")) return { erro: "Sem permissão para gerenciar o catálogo." };
+  const supabase = await getSupabaseServerClient();
+  const { data: produto, error: erroProduto } = await supabase.from("products").select("image_asset_id").eq("id", produtoId).single();
+  if (erroProduto || !produto?.image_asset_id) return { erro: "Não foi possível localizar a foto do produto." };
+  const { data: asset, error: erroAsset } = await supabase.from("media_assets")
+    .select("storage_path, bucket, original_filename").eq("id", produto.image_asset_id).single();
+  if (erroAsset || !asset || asset.bucket !== BUCKET) return { erro: "Imagem de catálogo não encontrada." };
+  if (temMiniaturas(asset.storage_path)) return { ok: "Esta foto já possui miniaturas." };
+  const { data: arquivo, error: erroDownload } = await supabase.storage.from(BUCKET).download(asset.storage_path);
+  if (erroDownload || !arquivo) return { erro: "Não foi possível carregar a foto. Tente novamente." };
+  const nova = await enviar(new File([arquivo], asset.original_filename ?? "foto.webp", { type: arquivo.type }), "product", true);
+  if (!nova.ok) return { erro: nova.erro };
+  const { error, count } = await supabase.from("products")
+    .update({ image_asset_id: nova.assetId }, { count: "exact" }).eq("id", produtoId).eq("image_asset_id", produto.image_asset_id);
+  if (error || count === 0) {
+    await removerAsset(nova.assetId);
+    return { erro: "A foto mudou durante o processamento. A imagem atual foi preservada; tente novamente." };
+  }
+  revalidatePath("/admin/produtos");
+  revalidatePath("/", "layout");
+  return { ok: "Miniaturas criadas. A foto anterior continua na biblioteca para recuperação." };
 }

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ImagemCatalogo } from "@/ui/components/ImagemCatalogo";
 import { formatBRL } from "@/lib/format";
 import { Badge } from "@/ui/components";
 import { urlDaImagem } from "@/application/publico/consultas";
@@ -119,7 +119,7 @@ export async function CardProduto({
     >
       <div className="relative aspect-[4/3] w-full bg-elev">
         {imagem ? (
-          <Image
+          <ImagemCatalogo
             src={imagem}
             alt={produto.nome}
             fill

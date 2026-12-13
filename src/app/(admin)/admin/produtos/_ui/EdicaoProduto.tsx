@@ -1,4 +1,5 @@
-import Image from "next/image";
+import { ImagemCatalogo } from "@/ui/components/ImagemCatalogo";
+import { temMiniaturas } from "@/lib/imagensCatalogo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatBRL } from "@/lib/format";
@@ -24,7 +25,7 @@ import {
   removerVariacao,
   salvarVariacao,
 } from "@/application/catalogo/acoes";
-import { substituirImagemDoProduto, urlPublica } from "@/application/midia/imagem";
+import { substituirImagemDoProduto, otimizarFotoExistente, urlPublica } from "@/application/midia/imagem";
 import { AbasEdicaoProduto, type SecaoEdicaoProduto } from "./AbasEdicaoProduto";
 import { BotaoAcao } from "./BotaoAcao";
 import { FormularioAcao } from "./FormularioAcao";
@@ -267,7 +268,7 @@ export async function EdicaoProduto({
   const imagem = (
     <Cartao titulo="Imagem do produto" largura="cheio">
       {imagemUrl ? (
-        <Image
+        <ImagemCatalogo
           src={imagemUrl}
           alt={`Imagem de ${produto.nome}`}
           width={240}
@@ -279,6 +280,15 @@ export async function EdicaoProduto({
           Sem imagem. O cardápio usa o placeholder da Shalon enquanto não houver uma.
         </p>
       )}
+
+      {podeGerenciar && produto.imagem_path && !temMiniaturas(produto.imagem_path) ? (
+        <div className="mb-4">
+          <FormularioAcao acao={otimizarFotoExistente} rotulo="Otimizar foto existente" variante="secundario">
+            <input type="hidden" name="produto_id" value={produto.id} />
+            <p className="m-0 mb-2 text-[13px] text-muted">Cria versões menores para o cardápio. A foto anterior fica guardada na biblioteca.</p>
+          </FormularioAcao>
+        </div>
+      ) : null}
 
       {podeGerenciar ? (
         <FormularioAcao

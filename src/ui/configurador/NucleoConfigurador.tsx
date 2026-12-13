@@ -244,22 +244,20 @@ export function NucleoConfigurador({
     aplicar({ adicionais: id === null ? ingredientesEscolhidos : [...ingredientesEscolhidos, id] });
   }
 
+  const limiteIngredientes = produto.adicionais_inclusos
+    ? (produto.limite_adicionais ?? 0)
+    : produto.limite_adicionais;
+  const limiteAtingido = limiteIngredientes !== null && ingredientesEscolhidos.length >= limiteIngredientes;
+
   const textoDosAdicionais =
     (produto.adicionais_inclusos
-      ? `${produto.limite_adicionais ?? 0} ingredientes inclusos no preço · cada um a mais soma o seu valor`
-      : "Opcional") +
-    (!produto.adicionais_inclusos && produto.limite_adicionais !== null
-      ? ` · até ${produto.limite_adicionais}`
-      : "") +
+      ? `Escolha até ${limiteIngredientes} ingredientes inclusos no preço · ${ingredientesEscolhidos.length} selecionados`
+      : `Opcional${limiteIngredientes !== null ? ` · até ${limiteIngredientes}` : ""}`) +
+    (limiteAtingido ? " · limite atingido; remova um para trocar" : "") +
     (config.sabores.length > 0 ? " · valem para a pizza inteira" : "");
 
-  /** Os primeiros N escolhidos não custam; do N+1 em diante soma. */
   function detalheDoAdicional(a: OpcaoPreco): string {
-    if (!produto.adicionais_inclusos) return `+ ${formatBRL(a.preco)}`;
-    const inclusos = produto.limite_adicionais ?? 0;
-    const ativo = ingredientesEscolhidos.includes(a.id);
-    const posicao = ativo ? ingredientesEscolhidos.indexOf(a.id) : ingredientesEscolhidos.length;
-    return posicao < inclusos ? "Incluso" : `+ ${formatBRL(a.preco)}`;
+    return produto.adicionais_inclusos ? "Incluso" : `+ ${formatBRL(a.preco)}`;
   }
 
   const detalheDaBorda = (b: OpcaoPreco) => (b.preco > 0 ? `+ ${formatBRL(b.preco)}` : "Sem custo");
@@ -330,6 +328,7 @@ export function NucleoConfigurador({
         nome: a.nome,
         descricao: null,
         detalhe: detalheDoAdicional(a),
+        disponivel: ingredientesEscolhidos.includes(a.id) || !limiteAtingido,
       })),
       modo: "multipla",
       selecionados: config.adicionais,
@@ -377,6 +376,7 @@ export function NucleoConfigurador({
 
   function alternarAdicional(id: string) {
     const atual = config.adicionais;
+    if (!atual.includes(id) && limiteAtingido) return;
     aplicar({
       adicionais: atual.includes(id) ? atual.filter((a) => a !== id) : [...atual, id],
     });
