@@ -96,9 +96,10 @@ export default async function Page({
         <div>
           <h1 className="m-0 font-display text-[24px] font-bold text-ink">Relatórios</h1>
           <p className="m-0 mt-1 text-[13.5px] text-muted">
-            Os mesmos números do painel, linha a linha.
+            Análises do negócio, indicadores e conferência por período.
           </p>
         </div>
+        <Link href="/admin/relatorios/indicadores" prefetch={false} className="inline-flex min-h-touch items-center rounded-11 border border-border-shalon bg-surface px-4 text-[14px] font-semibold text-ink no-underline hover:border-brand-orange">Indicadores e gráficos →</Link>
         <SeletorDePeriodo
           atual={chave}
           base="/admin/relatorios"

@@ -79,3 +79,16 @@ export async function obterMovimento(p: Periodoish = {}): Promise<MovimentoDoPer
   const { data, error } = await supabase.rpc("movimento_no_periodo", argumentos(p));
   return aceitar<MovimentoDoPeriodo>("obterMovimento", data, error);
 }
+
+/** Entrada operacional; não dispara resumo, ranking, movimento ou lista de fiados. */
+export async function obterCentralOperacional(): Promise<CentralDeAtencao | null> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.rpc("central_operacional");
+  if (error && (error.code === "PGRST202" || error.code === "42883")) {
+    // Compatibilidade até aplicar a migration. A central antiga ainda faz
+    // a análise de clientes; o novo endpoint elimina esse trabalho no banco.
+    const anterior = await obterCentralDeAtencao();
+    return anterior ? { ...anterior, clientes: null } : null;
+  }
+  return aceitar<CentralDeAtencao>("obterCentralOperacional", data, error);
+}
