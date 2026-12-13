@@ -266,6 +266,28 @@ export async function listarProdutosDaCategoria(slug: unknown): Promise<Resultad
   }
 }
 
+/** Lista curta do balcão: filtra no banco antes de transferir os produtos. */
+export async function buscarProdutosDaCategoria(slug: unknown, termo: unknown): Promise<ResultadoBusca[]> {
+  if (typeof slug !== "string" || !slug.trim() || slug.length > 120 || typeof termo !== "string" || termo.length > 160) return [];
+  try {
+    const supabase = await getSupabaseServerClient();
+    const busca = termo.trim();
+    if (busca.length >= 2) {
+      const { data, error } = await supabase.rpc("buscar_catalogo", { p_termo: busca })
+        .eq("categoria_slug", slug).limit(12);
+      if (error) throw error;
+      return (data ?? []) as ResultadoBusca[];
+    }
+    const { data, error } = await supabase.rpc("cardapio_publico", { p_categoria_slug: slug })
+      .order("ordem").limit(12);
+    if (error) throw error;
+    return ((data ?? []) as ProdutoPublico[]).map(comoResultadoDeBusca);
+  } catch (erro) {
+    logger.error("publico:buscarProdutosDaCategoria", { code: (erro as { code?: string })?.code });
+    throw new Error("Não foi possível carregar os produtos. Tente novamente.");
+  }
+}
+
 /**
  * Resposta do "+" de um toque do card (D-2026-09-28-85).
  *

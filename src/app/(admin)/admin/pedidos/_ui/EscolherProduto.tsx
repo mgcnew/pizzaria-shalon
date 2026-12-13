@@ -9,13 +9,11 @@ import {
   carregarConfigurador,
   carregarConfiguradorDaFogazza,
   carregarSaboresDaFogazza,
-  carregarTamanhosDosProdutos,
-  listarProdutosDaCategoria,
+  buscarProdutosDaCategoria,
   type AtalhosDoCatalogo,
 } from "@/application/publico/acoes";
 import type { CardDeFogazza } from "@/application/publico/consultas";
-import type { ResultadoBusca, TamanhoPublico } from "@/application/publico/tipos";
-import { opcoesDeTamanho } from "@/domain/catalogo/opcoesDeTamanho";
+import type { ResultadoBusca } from "@/application/publico/tipos";
 import { filtrarSabores } from "@/domain/catalogo/buscaDeSabor";
 import type { ItemDoRascunho } from "@/application/pedidos/tipos";
 import { NucleoConfigurador } from "@/ui/configurador/NucleoConfigurador";
@@ -67,10 +65,6 @@ export function EscolherProduto({
   const [filtroSabor, setFiltroSabor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
-  // Tamanho escolhido direto na linha (D-2026-12-19-209): o detalhe abre nele.
-  const [inicial, setInicial] = useState<{ variacao: string; meio: boolean } | null>(null);
-  const [tamanhosPorProduto, setTamanhosPorProduto] = useState<Record<string, TamanhoPublico[]>>({});
-
   // Atalhos para não depender de digitar: os mais pedidos e as categorias. Se
   // a leitura falhar a tela segue só com a busca, como antes.
   const [atalhos, setAtalhos] = useState<AtalhosDoCatalogo | null>(null);
@@ -136,26 +130,37 @@ export function EscolherProduto({
     }
     setCategoria(c);
     setDaCategoria(null);
-    iniciar(async () => {
-      setDaCategoria(await listarProdutosDaCategoria(c.slug));
-    });
   }
 
   function procurar(valor: string) {
     setTermo(valor);
     setErro(null);
-    // Com uma categoria aberta, a busca só filtra a lista dela (sem ir ao servidor).
-    if (categoria !== null) return;
-    if (valor.trim().length < 2) {
-      setResultados([]);
-      return;
-    }
-    iniciar(async () => {
-      setResultados(await buscarProdutos(valor));
-    });
+    setResultados([]);
+    setDaCategoria(null);
   }
 
-  function abrir(p: ResultadoBusca, tamanho: { variacao: string; meio: boolean } | null = null) {
+  // Debounce e descarte de respostas antigas: a lista acompanha a última busca.
+  useEffect(() => {
+    let atual = true;
+    const busca = termo.trim();
+    const temporizador = window.setTimeout(() => {
+      iniciar(async () => {
+        try {
+          const lista = categoria !== null
+            ? await buscarProdutosDaCategoria(categoria.slug, busca)
+            : busca.length >= 2 ? await buscarProdutos(busca) : [];
+          if (!atual) return;
+          if (categoria !== null) setDaCategoria(lista);
+          else setResultados(lista);
+        } catch {
+          if (atual) setErro("Não foi possível carregar os produtos. Digite novamente para tentar.");
+        }
+      });
+    }, busca.length >= 2 ? 300 : 0);
+    return () => { atual = false; window.clearTimeout(temporizador); };
+  }, [termo, categoria]);
+
+  function abrir(p: ResultadoBusca) {
     setErro(null);
     iniciar(async () => {
       if (p.tipo === "fogazza") {
@@ -171,9 +176,6 @@ export function EscolherProduto({
         setErro("Não foi possível abrir este produto.");
         return;
       }
-      // Junto com os dados: trocar antes faria o produto anterior piscar no
-      // tamanho do novo enquanto este carrega.
-      setInicial(tamanho);
       setTitulo(d.produto.nome);
       setDados(d);
     });
@@ -187,7 +189,6 @@ export function EscolherProduto({
         setErro("Não foi possível abrir este sabor.");
         return;
       }
-      setInicial(null);
       setTitulo(`${card.nome} · ${d.produto.nome}`);
       setDados(d);
     });
@@ -217,29 +218,9 @@ export function EscolherProduto({
     // Abertura única, ao chegar os atalhos; não é estado derivado de render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCategoria(primeira);
-    void listarProdutosDaCategoria(primeira.slug).then(setDaCategoria);
     // Só ao chegar os atalhos: depois disso a pessoa escolhe.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lateral, atalhos]);
-
-  // Os tamanhos das pizzas à vista, numa leitura só por lista; o que já veio
-  // fica guardado para não reler ao voltar à categoria.
-  const pizzasAVista = (lateral ? [...(daCategoria ?? []), ...resultados] : [])
-    .filter((p) => p.tipo === "pizza" && p.disponivel && !(p.id in tamanhosPorProduto))
-    .map((p) => p.id);
-  const chaveDasPizzas = [...new Set(pizzasAVista)].join(",");
-  useEffect(() => {
-    if (chaveDasPizzas === "") return;
-    let vivo = true;
-    void carregarTamanhosDosProdutos(chaveDasPizzas.split(","))
-      .then((novos) => vivo && setTamanhosPorProduto((atual) => ({ ...atual, ...novos })))
-      .catch(() => {
-        /* sem tamanhos na linha: a linha simples continua abrindo o produto */
-      });
-    return () => {
-      vivo = false;
-    };
-  }, [chaveDasPizzas]);
 
   const botaoFechar = (
     <button
@@ -266,10 +247,8 @@ export function EscolherProduto({
         </div>
 
         <NucleoConfigurador
-          key={`${dados.produto.id}|${inicial?.variacao ?? ""}|${inicial?.meio ? "meio" : ""}`}
+          key={dados.produto.id}
           dados={dados}
-          variacaoInicial={inicial?.variacao ?? null}
-          meioInicial={inicial?.meio ?? false}
           ancoragem="embutida"
           rotuloAcao={rotuloAcao}
           mensagemSucesso="Item adicionado."
@@ -361,18 +340,10 @@ export function EscolherProduto({
 
   const buscando = categoria === null && termo.trim().length >= 2;
   const linhasDaCategoria =
-    categoria !== null && daCategoria !== null ? filtrarSabores(daCategoria, termo) : [];
+    categoria !== null && daCategoria !== null ? daCategoria : [];
   const mostrarAtalhos = !buscando && categoria === null;
 
-  /*
-   * TAMANHOS NA LINHA (D-2026-12-19-209), só na tela inteira: cada pizza
-   * mostra Broto · Tradicional · Meio a meio · Especial — o que aquele sabor
-   * oferece — e o toque abre o detalhe já no tamanho. Sem os tamanhos (ainda
-   * carregando ou falhou), a linha é a de sempre.
-   */
   const linha = (p: ResultadoBusca) => {
-    const tamanhos = lateral && p.disponivel ? (tamanhosPorProduto[p.id] ?? []) : [];
-    const opcoes = opcoesDeTamanho(tamanhos.filter((t) => t.disponivel));
     const nomeDoProduto = (
       <span className="min-w-0">
         <span className="block text-[14.5px] font-semibold text-ink">
@@ -382,32 +353,6 @@ export function EscolherProduto({
         <span className="block text-[12.5px] text-ink-2">{p.categoria_nome}</span>
       </span>
     );
-    if (opcoes.length > 1) {
-      return (
-        <li key={p.id} className="flex flex-col gap-2 border-b border-border-shalon px-2 py-2.5 last:border-0 xl:flex-row xl:items-center xl:justify-between">
-          <button
-            type="button"
-            onClick={() => abrir(p)}
-            className="min-h-touch min-w-0 cursor-pointer border-0 bg-transparent p-0 text-left"
-          >
-            {nomeDoProduto}
-          </button>
-          <div role="group" aria-label={`Tamanhos de ${p.nome}`} className="flex flex-wrap gap-1.5 xl:justify-end">
-            {opcoes.map((o) => (
-              <button
-                key={o.chave}
-                type="button"
-                onClick={() => abrir(p, { variacao: o.tamanho.variacao_id, meio: o.meio })}
-                className="motion-interactive flex min-h-touch cursor-pointer flex-col items-center justify-center rounded-11 border border-border-shalon bg-surface px-3 leading-tight transition-colors hover:border-ink-2 hover:bg-elev"
-              >
-                <span className="text-[13px] font-semibold text-ink">{o.meio ? "Meio a meio" : o.tamanho.tamanho_nome}</span>
-                <span className="text-[12px] tabular-nums text-ink-2">{formatBRL(o.tamanho.preco)}</span>
-              </button>
-            ))}
-          </div>
-        </li>
-      );
-    }
     return (
       <li key={p.id}>
         <button
@@ -520,6 +465,14 @@ export function EscolherProduto({
 
       {!buscando && atalhos === null ? (
         <div aria-hidden="true" className="mt-3 h-[88px] animate-pulse rounded-12 bg-tn" />
+      ) : null}
+
+      {categoria !== null ? (
+        <p className="m-0 mt-2 text-[12px] text-muted">Mostrando até 12 produtos. Digite ao menos 2 letras para buscar outros sabores.</p>
+      ) : null}
+
+      {categoria !== null && daCategoria === null && erro === null ? (
+        <p role="status" className="m-0 mt-2 text-[13px] text-muted">Carregando produtos…</p>
       ) : null}
 
       {categoria !== null && daCategoria !== null ? (

@@ -18,6 +18,7 @@ import { obterCaixa } from "@/application/caixa/consultas";
 import { AtalhosDePedidos } from "./_ui/AtalhosDePedidos";
 import { CentralDePedidos } from "./_ui/CentralDePedidos";
 import { EncerradosComBusca } from "./_ui/EncerradosComBusca";
+import { AvisoPedidoLancado } from "./_ui/AvisoPedidoLancado";
 import { ModalPedido } from "./_ui/ModalPedido";
 
 export const metadata: Metadata = { title: "Pedidos" };
@@ -40,6 +41,8 @@ export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<{
+    lancado?: string;
+    situacao?: string;
     aba?: string;
     dias?: string;
     novo?: string;
@@ -49,7 +52,7 @@ export default async function Page({
     status?: string;
   }>;
 }) {
-  const { aba, dias, novo, modal, pedido: pedidoId, editar, status } = await searchParams;
+  const { aba, dias, novo, modal, pedido: pedidoId, editar, status, lancado, situacao } = await searchParams;
   const encerrados = aba === "encerrados";
   const diasAnteriores = encerrados ? diasDaUrl(dias) : 0;
   // O começo da query da aba, repetido nos links de modal e no fechamento:
@@ -121,6 +124,9 @@ export default async function Page({
 
   return (
     <div className="flex flex-col gap-4">
+      {lancado && /^\d{1,10}$/.test(lancado) ? (
+        <AvisoPedidoLancado key={lancado} numero={lancado} situacao={situacao} />
+      ) : null}
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="m-0 font-display text-[24px] font-extrabold text-ink">{encerrados ? "Histórico de pedidos" : "Pedidos"}</h1>

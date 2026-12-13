@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { SelectMenu } from "@/ui/components/SelectMenu";
 import { formatBRL } from "@/lib/format";
 import { montarItem } from "@/application/publico/acoes";
 import type { ItemMontado, OpcaoPreco } from "@/application/publico/tipos";
@@ -501,6 +502,25 @@ export function NucleoConfigurador({
         <fieldset className="min-w-0 mt-5 border-0 p-0">
           <legend className="mb-1 text-[16px] font-bold text-ink">Escolha o tamanho</legend>
           <p className="m-0 mb-[10px] text-[13px] text-muted">Obrigatório</p>
+          {ancoragem === "embutida" ? (
+            <SelectMenu
+              label="Escolha o tamanho"
+              labelOculto
+              required
+              valor={opcao?.chave ?? ""}
+              placeholder="Selecione o tamanho"
+              opcoes={opcoes.filter((o) => o.tamanho.disponivel).map((o) => ({
+                valor: o.chave,
+                texto: `${o.meio ? "Meio a meio" : o.tamanho.tamanho_nome} · ${formatBRL(o.tamanho.preco)}`,
+                descricao: descreverOpcao(o),
+              }))}
+              aoMudar={(chave) => {
+                const escolhida = opcoes.find((o) => o.chave === chave);
+                if (escolhida) escolherTamanho(escolhida.tamanho.variacao_id, escolhida.meio);
+              }}
+              {...(opcao ? { hint: descreverOpcao(opcao) } : {})}
+            />
+          ) : (
           <div className="flex flex-col gap-2">
             {opcoes.map((o) => {
               const t = o.tamanho;
@@ -548,6 +568,7 @@ export function NucleoConfigurador({
               );
             })}
           </div>
+          )}
 
           {/* Descoberta: o tamanho de abertura costuma ser o menor, que só
               leva 1 sabor — e aí a seção de meio a meio nem existe na tela. */}

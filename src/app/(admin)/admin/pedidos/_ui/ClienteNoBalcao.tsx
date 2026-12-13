@@ -32,7 +32,12 @@ const MES_ANO = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
 });
 
-export function ResumoDoCliente({ dados }: { dados: ClienteNoBalcao }) {
+/**
+ * `discreto` (tela inteira, D-2026-12-19-212): sem o quadro verde de "cliente
+ * reconhecido" — o nome e a taxa preenchidos já dizem isso. Bloqueio e fiado
+ * em aberto continuam aparecendo, porque mudam o pedido.
+ */
+export function ResumoDoCliente({ dados, discreto = false }: { dados: ClienteNoBalcao; discreto?: boolean }) {
   const c = dados.cliente;
 
   if (c.bloqueado) {
@@ -58,13 +63,16 @@ export function ResumoDoCliente({ dados }: { dados: ClienteNoBalcao }) {
   ].filter(Boolean);
 
   const emAberto = dados.em_aberto ?? null;
+  if (discreto && (emAberto === null || Number(emAberto.valor) <= 0)) return null;
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-12 border border-tgb bg-tg px-3 py-2.5">
-        <p className="m-0 text-[14px] font-bold text-tgf">Cliente reconhecido — {c.nome}</p>
-        <p className="m-0 mt-0.5 text-[12.5px] text-ink-2">{partes.join(" · ")}</p>
-      </div>
+      {discreto ? null : (
+        <div className="rounded-12 border border-tgb bg-tg px-3 py-2.5">
+          <p className="m-0 text-[14px] font-bold text-tgf">Cliente reconhecido — {c.nome}</p>
+          <p className="m-0 mt-0.5 text-[12.5px] text-ink-2">{partes.join(" · ")}</p>
+        </div>
+      )}
       {/* Fiado em aberto (D-2026-10-17-153): aviso, não bloqueio. */}
       {emAberto !== null && Number(emAberto.valor) > 0 ? (
         <div role="status" className="rounded-12 border border-twb bg-tw px-3 py-2.5 text-twf">
@@ -171,9 +179,12 @@ function paraRascunho(
 export function AtalhosDoCliente({
   dados,
   aoAdicionar,
+  embutido = false,
 }: {
   dados: ClienteNoBalcao;
   aoAdicionar: (itens: ItemDoRascunho[]) => void;
+  /** Dentro do popup da tela inteira: sem moldura própria. */
+  embutido?: boolean;
 }) {
   const [pendente, iniciar] = useTransition();
   const [aviso, setAviso] = useState<{ tipo: "ok" | "falha"; linhas: string[] } | null>(null);
@@ -210,7 +221,7 @@ export function AtalhosDoCliente({
   }
 
   return (
-    <div className="mb-3 flex flex-col gap-2 rounded-12 border border-border-shalon bg-bg p-3">
+    <div className={embutido ? "flex flex-col gap-3" : "mb-3 flex flex-col gap-2 rounded-12 border border-border-shalon bg-bg p-3"}>
       {ultimo !== null && ultimo.itens.length > 0 ? (
         <div>
           <button

@@ -87,27 +87,6 @@ const ETAPAS: readonly { valor: EtapaNovoPedido; nome: string; numero: number }[
  * significa apenas que o atendente está transcrevendo um pedido recebido
  * lá — não há integração, e nenhum status é sincronizado.
  */
-/**
- * O que dizer depois de lançar — e RN-MAN-004 mudou essa frase.
- *
- * O lançamento interno JÁ É o aceite: não existe mais um segundo clique de
- * "aceitar" para um pedido que o próprio atendente acabou de registrar. Mas
- * RN-MAN-005 preserva os bloqueios, e nesses casos a tela precisa dizer a
- * verdade — o pedido ficou parado, e o motivo tem nome.
- */
-function explicarLancamento(status: string): string {
-  if (status === "waiting_pix_confirmation") {
-    return "O pedido ficou aguardando a confirmação do Pix. Ele não vai para a produção, e a comanda não sai, até alguém confirmar o recebimento.";
-  }
-  if (status === "waiting_delivery_approval") {
-    return "O endereço está acima do raio de entrega automática, então o pedido ficou aguardando a aprovação da entrega antes de seguir.";
-  }
-  if (status === "confirmed") {
-    return "Lançar já foi aceitar: o pedido entrou aceito, com seu nome e o horário no histórico, e a comanda pode sair agora.";
-  }
-  return "O pedido entrou na fila.";
-}
-
 export function NovoPedido({
   formasPorModalidade,
   emModal = false,
@@ -159,6 +138,11 @@ export function NovoPedido({
    */
   const [reconhecido, setReconhecido] = useState<ClienteNoBalcao | null>(null);
   const [consultando, setConsultando] = useState(false);
+  // Telefone completo e nenhum cliente com ele: o campo do nome avisa
+  // (D-2026-12-19-212).
+  const [semCadastro, setSemCadastro] = useState(false);
+  // Popup "pedidos anteriores" ao lado do nome: abre ao reconhecer o cliente.
+  const [anterioresAbertos, setAnterioresAbertos] = useState(false);
   const [enderecoSalvoId, setEnderecoSalvoId] = useState<string | null>(null);
   const whatsappDigitos = whatsapp.replace(/\D/g, "");
 
@@ -415,9 +399,11 @@ export function NovoPedido({
     if (esperaDaConsulta.current) clearTimeout(esperaDaConsulta.current);
     const minha = ++consultaAtual.current;
 
+    setSemCadastro(false);
     if (digitos.length < 10) {
       setReconhecido(null);
       setConsultando(false);
+      setAnterioresAbertos(false);
       return;
     }
     setConsultando(true);
@@ -428,10 +414,15 @@ export function NovoPedido({
       setConsultando(false);
       if (!r.ok || !r.encontrado) {
         setReconhecido(null);
+        setAnterioresAbertos(false);
+        if (r.ok) setSemCadastro(true);
         return;
       }
       const { ok: _ok, encontrado: _encontrado, ...dados } = r;
       setReconhecido(dados);
+      setAnterioresAbertos(
+        !dados.cliente.bloqueado && (dados.ultimo_pedido !== null || dados.mais_pedidos.length > 0),
+      );
       if (dados.cliente.bloqueado) return;
 
       // Preenche só o que ainda está vazio: nunca sobrescreve o que o
@@ -562,6 +553,7 @@ export function NovoPedido({
   const trocaIncompleta =
     trocandoTaxa && cotacao?.ok === true && !usarTrocaDaTaxa && taxaTrocadaValor !== cotacao.taxa;
   const podeLancar =
+    criado === null &&
     !trocaIncompleta &&
     !enviando &&
     itens.length > 0 &&
@@ -602,7 +594,7 @@ export function NovoPedido({
   }
 
   function tentarLancar() {
-    if (enviando) return;
+    if (enviando || criado !== null) return;
     if (pendencias.length > 0) {
       irParaOQueFalta(pendencias);
       return;
@@ -611,7 +603,7 @@ export function NovoPedido({
   }
 
   function lancar() {
-    if (!podeLancar || forma === null) return;
+    if (!podeLancar || forma === null || criado !== null) return;
     setErro(null);
     chaveDaTentativa.current ??= crypto.randomUUID();
 
@@ -667,31 +659,8 @@ export function NovoPedido({
         return;
       }
       setCriado({ numero: r.numero, token: r.token, status: r.status });
-      router.refresh();
+      router.replace(`/admin/pedidos?lancado=${r.numero}&situacao=${encodeURIComponent(r.status)}`);
     });
-  }
-
-  if (criado !== null) {
-    return (
-      <div className="rounded-16 border border-tgb bg-tg p-4">
-        <p className="m-0 font-display text-[20px] font-bold text-tgf">
-          Pedido #{criado.numero} lançado
-        </p>
-        <p className="m-0 mt-1 text-[14px] text-ink-2">{explicarLancamento(criado.status)}</p>
-        {criado.token !== null ? (
-          <p className="m-0 mt-2 break-all text-[13px] text-ink-2">
-            Link de acompanhamento para mandar ao cliente:{" "}
-            <code className="rounded-8 bg-surface px-2 py-1">/pedido/{criado.token}</code>
-          </p>
-        ) : null}
-        <Link
-          href="/admin/pedidos"
-          className="mt-3 inline-flex min-h-touch-cta items-center rounded-12 bg-cta px-5 text-[15px] font-semibold text-cta-fg no-underline"
-        >
-          Voltar para a fila
-        </Link>
-      </div>
-    );
   }
 
   // A taxa que vale na tela, em texto e em número: a informada à mão, a trocada
@@ -1203,6 +1172,18 @@ export function NovoPedido({
       ))}
     </ul>
   );
+  const temAnteriores =
+    reconhecido !== null &&
+    !reconhecido.cliente.bloqueado &&
+    (reconhecido.ultimo_pedido !== null || reconhecido.mais_pedidos.length > 0);
+  const atalhosNoPopup = reconhecido !== null ? (
+    <AtalhosDoCliente
+      key={reconhecido.cliente.id}
+      dados={reconhecido}
+      embutido
+      aoAdicionar={(novos) => setItens((lista) => [...lista, ...novos])}
+    />
+  ) : null;
   const atalhosDoCliente = reconhecido !== null ? (
     <AtalhosDoCliente
       key={reconhecido.cliente.id}
@@ -1224,8 +1205,8 @@ export function NovoPedido({
           className={[
             "grid items-start gap-3",
             modalidade === "delivery"
-              ? "md:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)_150px]"
-              : "md:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)]",
+              ? "md:grid-cols-[minmax(180px,240px)_auto_minmax(0,1fr)_150px]"
+              : "md:grid-cols-[minmax(180px,240px)_auto_minmax(0,1fr)]",
           ].join(" ")}
         >
           <Input
@@ -1254,14 +1235,67 @@ export function NovoPedido({
           ) : (
             <span aria-hidden="true" className="hidden md:block" />
           )}
-          <Input
-            id={CAMPOS.nome}
-            erro={erroDo(CAMPOS.nome)}
-            label="Nome do cliente"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            maxLength={120}
-          />
+          {/* O nome diz se o cliente é novo, dentro do próprio campo; e, com
+              cliente que já pediu, o popup de pedidos anteriores abre aqui
+              (D-2026-12-19-212). */}
+          <div className="relative">
+            <Input
+              id={CAMPOS.nome}
+              erro={erroDo(CAMPOS.nome)}
+              label="Nome do cliente"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              maxLength={120}
+              placeholder={semCadastro ? "Cliente novo: digite o nome" : undefined}
+              className={semCadastro || temAnteriores ? "pr-[136px]" : ""}
+            />
+            {semCadastro ? (
+              <span className="pointer-events-none absolute right-3 top-[41px] rounded-pill bg-elev px-2.5 py-1 text-[12px] font-semibold text-ink-2">
+                Não cadastrado
+              </span>
+            ) : temAnteriores ? (
+              <button
+                type="button"
+                aria-expanded={anterioresAbertos}
+                onClick={() => setAnterioresAbertos((v) => !v)}
+                className="absolute right-[5px] top-[32px] inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-10 border-0 bg-elev px-2.5 text-[12.5px] font-semibold text-ink hover:bg-tn"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4">
+                  <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M12 8v4l2.5 2.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+                Anteriores
+              </button>
+            ) : null}
+            {anterioresAbertos && temAnteriores ? (
+              <div
+                role="dialog"
+                aria-label="Pedidos anteriores do cliente"
+                className="absolute right-0 top-full z-30 mt-2 w-[min(440px,calc(100vw-32px))] rounded-14 border border-border-shalon bg-surface p-4 shadow-[0_16px_40px_rgb(30_24_20/0.16)]"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setAnterioresAbertos(false);
+                  }
+                }}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="m-0 text-[14px] font-bold text-ink">Pedidos anteriores</p>
+                  <button
+                    type="button"
+                    onClick={() => setAnterioresAbertos(false)}
+                    aria-label="Fechar"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-10 border-0 bg-transparent text-ink-2 hover:bg-elev"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]">
+                      <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                </div>
+                {atalhosNoPopup}
+              </div>
+            ) : null}
+          </div>
           {modalidade === "delivery" ? (
             <div>
               <span className={rotuloDaFaixa}>Taxa de entrega</span>
@@ -1298,7 +1332,7 @@ export function NovoPedido({
             Procurando cliente…
           </p>
         ) : reconhecido !== null ? (
-          <ResumoDoCliente dados={reconhecido} />
+          <ResumoDoCliente dados={reconhecido} discreto />
         ) : null}
       </div>
 
@@ -1614,7 +1648,6 @@ export function NovoPedido({
         </div>
         <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_420px] lg:border-t lg:border-border-shalon">
           <section aria-label="Cardápio" className="scrollbar-subtle flex flex-col gap-4 px-3 pb-[92px] pt-4 sm:px-5 lg:min-h-0 lg:overflow-y-auto lg:pb-6">
-            {atalhosDoCliente}
             <EscolherProduto
               aoAdicionar={(item) => setItens((lista) => [...lista, item])}
               destinoDoDetalhe={destinoDoDetalhe}
