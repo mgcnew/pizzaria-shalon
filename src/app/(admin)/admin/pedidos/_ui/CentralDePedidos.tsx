@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
@@ -453,10 +453,10 @@ export function CentralDePedidos({
                 </div>
 
                 {/* Computador: as quatro colunas lado a lado. */}
-                <div className="hidden items-start gap-3 lg:grid lg:grid-cols-4">
+                <QuadroComRolagem>
                   {colunas.map((c) => (
-                    <section key={c.chave} aria-labelledby={`etapa-${c.chave}`} className="flex min-w-0 flex-col gap-3">
-                      <div className="flex items-center justify-between gap-2 px-1">
+                    <section key={c.chave} aria-labelledby={`etapa-${c.chave}`} className="flex min-h-0 min-w-0 flex-col gap-3">
+                      <div className="flex shrink-0 items-center justify-between gap-2 px-1">
                         <h2
                           id={`etapa-${c.chave}`}
                           className={[
@@ -469,6 +469,12 @@ export function CentralDePedidos({
                         </h2>
                         <span className="text-[13px] font-semibold tabular-nums text-muted">{c.lista.length}</span>
                       </div>
+                      <div
+                        role="region"
+                        aria-label={`Pedidos: ${c.titulo}`}
+                        tabIndex={0}
+                        className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-y-contain rounded-14 pb-1 pr-1 outline-none focus-visible:ring-2 focus-visible:ring-brand-orange [&>*]:shrink-0"
+                      >
                       {c.lista.length === 0 ? (
                         <p className="m-0 rounded-14 border border-dashed border-border-shalon px-3 py-5 text-center text-[13px] text-muted">
                           {c.vazio}
@@ -476,9 +482,10 @@ export function CentralDePedidos({
                       ) : (
                         c.lista.map(cartao)
                       )}
+                      </div>
                     </section>
                   ))}
-                </div>
+                </QuadroComRolagem>
               </>
             ) : (
               grupos.map((g) => (
@@ -540,4 +547,38 @@ export function CentralDePedidos({
       </div>
     </ProvedorDeOperacaoEmVoo>
   );
+}
+
+/** Aproveita a altura disponível e mantém os cabeçalhos fora da rolagem. */
+function QuadroComRolagem({ children }: { children: React.ReactNode }) {
+  const quadroRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const quadro = quadroRef.current;
+    if (!quadro) return;
+    function ajustarAltura() {
+      if (!quadro || quadro.getClientRects().length === 0) return;
+      const main = quadro.closest("main");
+      const espacoInferior = main ? Number.parseFloat(getComputedStyle(main).paddingBottom) || 0 : 24;
+      // A posição no documento não muda quando o navegador restaura o scroll.
+      // Reserva também o padding do layout para não criar rolagem na página.
+      const topoNoDocumento = quadro.getBoundingClientRect().top + window.scrollY;
+      const altura = Math.max(0, window.innerHeight - topoNoDocumento - espacoInferior);
+      const valor = `${Math.floor(altura)}px`;
+      if (quadro.style.height !== valor) quadro.style.height = valor;
+    }
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    ajustarAltura();
+    const observador = new ResizeObserver(ajustarAltura);
+    if (quadro.parentElement) observador.observe(quadro.parentElement);
+    window.addEventListener("resize", ajustarAltura);
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("resize", ajustarAltura);
+    };
+  }, []);
+
+  return <div ref={quadroRef} className="hidden min-h-0 gap-3 lg:grid lg:grid-cols-4 lg:grid-rows-[minmax(0,1fr)]">{children}</div>;
 }

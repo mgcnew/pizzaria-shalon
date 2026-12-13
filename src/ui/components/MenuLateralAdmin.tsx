@@ -125,14 +125,14 @@ export function MenuLateralAdmin({
   const [explicando, setExplicando] = useState<string | null>(null);
 
   return (
-    <div className="scrollbar-hidden flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 [@media(max-height:720px)]:gap-0 [@media(max-height:720px)]:py-2">
+    <div className="sidebar-menu scrollbar-hidden flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 [@media(max-height:720px)]:gap-0 [@media(max-height:720px)]:py-2">
       {GRUPOS.map((grupo) => {
         const itens = MENU_ADMIN.filter(
           (item) => grupo.rotas.some((rota) => rota === item.href) && !excluir.includes(item.href),
         );
         return itens.length === 0 ? null : (
         <div key={grupo.titulo}>
-          <p className="mb-1 mt-0 px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-admin-nav-muted [@media(max-height:720px)]:sr-only">
+          <p data-sidebar-label className="mb-1 mt-0 px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-admin-nav-muted [@media(max-height:720px)]:sr-only">
             {grupo.titulo}
           </p>
           <div className="flex flex-col gap-0.5 [@media(max-height:720px)]:gap-0">
@@ -159,6 +159,8 @@ export function MenuLateralAdmin({
                   <div key={item.href}>
                     <button
                       type="button"
+                      title={`${item.nome} — acesso restrito`}
+                      aria-label={`${item.nome} — acesso restrito`}
                       aria-disabled="true"
                       aria-expanded={explicando === item.href}
                       onClick={() => setExplicando(explicando === item.href ? null : item.href)}
@@ -167,7 +169,7 @@ export function MenuLateralAdmin({
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-10 bg-admin-nav-icon text-admin-nav-muted opacity-70">
                         <IconeMenu href={item.href} />
                       </span>
-                      <span className="min-w-0 flex-1 leading-[1.2]">{item.nome}</span>
+                      <span data-sidebar-label className="min-w-0 flex-1 leading-[1.2]">{item.nome}</span>
                       <svg
                         aria-label="Bloqueado"
                         role="img"
@@ -196,6 +198,8 @@ export function MenuLateralAdmin({
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={item.nome}
+                  aria-label={item.nome}
                   {...(aoClicarEmLink ? { onClick: aoClicarEmLink } : {})}
                   aria-current={ativo ? "page" : undefined}
                   className={[
@@ -215,7 +219,7 @@ export function MenuLateralAdmin({
                   >
                     <IconeMenu href={item.href} />
                   </span>
-                  <span className="min-w-0 flex-1 leading-[1.2]">{item.nome}</span>
+                  <span data-sidebar-label className="min-w-0 flex-1 leading-[1.2]">{item.nome}</span>
                   <IndicadorDeNavegacao />
                 </Link>
               );

@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { BarraInferiorAdmin } from "@/ui/components/BarraInferiorAdmin";
 import { BarreiraDePermissao } from "@/ui/components/BarreiraDePermissao";
+import { BarraLateralAdmin } from "@/ui/components/BarraLateralAdmin";
 import { MenuLateralAdmin } from "@/ui/components/MenuLateralAdmin";
 import { MenuUsuarioAdmin } from "@/ui/components/MenuUsuarioAdmin";
 import { AlternarTema, SeletorDeTema } from "@/ui/components/SeletorDeTema";
@@ -54,7 +55,8 @@ export default async function LayoutAdmin({
   // acesso revogado enquanto a sessão seguia aberta (§5.4).
   if (!sessao) redirect("/admin/login");
 
-  const temaAtual = temaDoCookie((await cookies()).get(COOKIE_TEMA)?.value);
+  const preferencias = await cookies();
+  const temaAtual = temaDoCookie(preferencias.get(COOKIE_TEMA)?.value);
 
   const veNotificacoes = podeNaUI(sessao, "orders.view");
 
@@ -64,14 +66,11 @@ export default async function LayoutAdmin({
       <RegistrarPwaAdmin />
       {/* Só age no aparelho marcado como impressora do balcão (D-2026-10-08-116). */}
       {veNotificacoes ? <EstacaoDeImpressao /> : null}
-      <aside
-        aria-label="Navegação principal do administrativo"
-        className="sticky top-0 hidden h-screen w-sidebar shrink-0 flex-col overflow-hidden border-r border-admin-nav-border bg-admin-nav-bg shadow-[4px_0_18px_rgb(41_37_36/0.06)] lg:flex"
-      >
+      <BarraLateralAdmin recolhidaInicial={preferencias.get("shalon-sidebar-recolhida")?.value === "1"}>
         <Link
           href="/admin"
           aria-label="Pizzaria Shalon — início do painel"
-          className="flex h-[64px] shrink-0 items-center border-b border-admin-nav-border px-4"
+          className="sidebar-logo flex h-[64px] shrink-0 items-center border-b border-admin-nav-border px-4"
         >
           <Image
             src="/marca/logo-shalon.webp"
@@ -85,17 +84,17 @@ export default async function LayoutAdmin({
 
         <MenuLateralAdmin permissoes={sessao.permissoes} />
 
-        <div className="flex shrink-0 flex-col gap-1 border-t border-admin-nav-border px-3 pb-3 pt-2">
+        <div className="sidebar-rodape flex shrink-0 flex-col gap-1 border-t border-admin-nav-border px-3 pb-3 pt-2">
           <NotasRapidas lateral />
           {veNotificacoes ? <BotaoNotificacoes /> : null}
-          <div className="flex items-center gap-1.5">
+          <div className="sidebar-conta flex items-center gap-1.5">
             <div className="min-w-0 flex-1">
               <MenuUsuarioAdmin nome={sessao.nome} papeis={sessao.papeis} acaoSair={sair} lateral />
             </div>
             <AlternarTema atual={temaAtual} />
           </div>
         </div>
-      </aside>
+      </BarraLateralAdmin>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Celular e tablet: cabeçalho compacto. No computador tudo isto está na barra lateral. */}

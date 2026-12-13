@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obterSessaoInterna, podeNaUI } from "@/application/auth/sessao";
-import { listarSaidasDoDia, obterCentral, obterCorrida } from "@/application/entregas/consultas";
+import { listarPaginaDeSaidas, obterCentral, obterCorrida } from "@/application/entregas/consultas";
 import type { SaidaDoDia } from "@/application/entregas/tipos";
 import { Cartao, EmptyState } from "@/ui/patterns";
 import { formatBRL } from "@/lib/format";
@@ -31,16 +31,23 @@ const hora = (iso: string | null) =>
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ corrida?: string; dia?: string }>;
+  searchParams: Promise<{ corrida?: string; dia?: string; pagina?: string }>;
 }) {
-  const { corrida: corridaId, dia: diaDaUrl } = await searchParams;
+  const { corrida: corridaId, dia: diaDaUrl, pagina: paginaDaUrl } = await searchParams;
   const dia = diaDaUrl && /^\d{4}-\d{2}-\d{2}$/.test(diaDaUrl) ? diaDaUrl : undefined;
 
-  const [sessao, central, corrida, saidas] = await Promise.all([
+  const pagina = Math.max(1, Math.min(10000, Number.parseInt(paginaDaUrl ?? "", 10) || 1));
+  const linkDaPagina = (numero: number) => {
+    const params = new URLSearchParams({ pagina: String(numero) });
+    if (dia) params.set("dia", dia);
+    return `/admin/entregas?${params}`;
+  };
+
+  const [sessao, central, corrida, { saidas, haMais }] = await Promise.all([
     obterSessaoInterna(),
     obterCentral(),
     corridaId ? obterCorrida(corridaId) : Promise.resolve(null),
-    listarSaidasDoDia(dia),
+    listarPaginaDeSaidas(dia, pagina),
   ]);
 
   return (
@@ -95,6 +102,7 @@ export default async function Page({
           ) : null}
         </form>
 
+        <p className="mb-3 mt-0 text-[12.5px] text-muted">Até 10 saídas por página, da mais recente para a mais antiga.</p>
         {saidas.length === 0 ? (
           <EmptyState titulo="Nenhuma saída" descricao="Nenhum motoboy saiu com entregas neste dia." />
         ) : (
@@ -148,6 +156,13 @@ export default async function Page({
             })}
           </ul>
         )}
+        {pagina > 1 || haMais ? (
+          <nav aria-label="Páginas de saídas" className="mt-4 flex items-center justify-between gap-3">
+            {pagina > 1 ? <Link href={linkDaPagina(pagina - 1)} scroll={false} className="inline-flex min-h-touch items-center rounded-11 border border-border-shalon px-4 text-[14px] text-ink no-underline">← Mais recentes</Link> : <span />}
+            <span className="text-[13px] text-muted">Página {pagina}</span>
+            {haMais ? <Link href={linkDaPagina(pagina + 1)} scroll={false} className="inline-flex min-h-touch items-center rounded-11 border border-border-shalon px-4 text-[14px] text-ink no-underline">Mais antigas →</Link> : <span />}
+          </nav>
+        ) : null}
       </Cartao>
     </div>
   );

@@ -79,3 +79,24 @@ export async function listarSaidasDoDia(dia?: string): Promise<SaidaDoDia[]> {
   }
   return (data as SaidaDoDia[]) ?? [];
 }
+
+/** Histórico curto. A função paginada limita as corridas antes de montar os detalhes. */
+export async function listarPaginaDeSaidas(dia: string | undefined, pagina: number): Promise<{ saidas: SaidaDoDia[]; haMais: boolean }> {
+  const supabase = await getSupabaseServerClient();
+  const inicio = (pagina - 1) * 10;
+  const { data, error } = await supabase.rpc("corridas_do_dia_paginadas", {
+    p_dia: dia ?? null, p_inicio: inicio, p_limite: 11,
+  });
+  if (error) {
+    // Compatibilidade até a migration chegar ao ambiente: a tela já envia
+    // apenas uma página ao navegador, sem interromper a consulta do histórico.
+    if (error.code === "PGRST202" || error.code === "42883") {
+      const todas = await listarSaidasDoDia(dia);
+      return { saidas: todas.slice(inicio, inicio + 10), haMais: todas.length > inicio + 10 };
+    }
+    logger.error("entregas:listarPaginaDeSaidas", { code: error.code });
+    throw new Error("Não foi possível carregar as saídas. Tente novamente.");
+  }
+  const saidas = (data ?? []) as SaidaDoDia[];
+  return { saidas: saidas.slice(0, 10), haMais: saidas.length > 10 };
+}
